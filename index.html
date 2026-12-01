@@ -247,6 +247,8 @@ a.btn { display: inline-block; text-decoration: none; }
       <li><a href="#profile">推定結果を読み解く：賃金カーブ</a></li>
       <li><a href="#task">課題：学歴別の賃金カーブを描く</a></li>
       <li><a href="#jpsed">全国就業実態パネル調査で何が調べられるか</a></li>
+      <li class="tocpart">応用</li>
+      <li><a href="#apply">応用課題：別の会社のデータで分析する</a></li>
       <li><a href="#summary">まとめと次回予告</a></li>
     </ol>
   </nav>
@@ -724,8 +726,149 @@ ggplot(misaki, aes(x = exper, y = ln_wage, color = educ_group)) +
   </section>
 
   <!-- 10 -->
+  <section id="apply">
+    <h2>10. 応用課題：別の会社のデータで分析する</h2>
+    <div class="prose">
+      <p>今日学んだことを、別のデータで使ってみる。ある会社の社員<b>50人</b>のデータ（架空のデータ）を使って、三崎実業と同じ分析をし、結果を比べる。今日のコードをそのまま貼り付けても動かない。変数の名前や学歴の区分が違うので、<b>どこを書き換えればよいかを自分で考える</b>のがこの課題のねらいである。</p>
+      <p>授業中は<b>課題1〜3</b>に取り組む。時間が足りなければ、残りは自宅での復習として取り組もう。どの課題にも「答えの例」があるが、まずは自分で（生成AIに相談しながらでもよい）コードを書いてから開くこと。</p>
+    </div>
+    <div class="note"><span class="label">データのファイル</span><ul><li><b>授業中（▶ ブラウザで実行）：</b>ダウンロードは不要。データはこのページが自動で用意する</li><li><b>復習（RStudio）：</b><a href="wagedata01.csv" download>ここから wagedata01.csv をダウンロード</a> し、Rスクリプトと同じフォルダ（作業ディレクトリ）に保存しておく</li></ul></div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>変数名</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td><code>年齢</code></td><td>年齢</td></tr>
+          <tr><td><code>勤続年数</code></td><td>いまの会社での勤続年数</td></tr>
+          <tr><td><code>性別</code></td><td>女性／男性</td></tr>
+          <tr><td><code>部署</code></td><td>総務部・人事部・経理部・法務部</td></tr>
+          <tr><td><code>学歴</code></td><td>高卒以下・高専卒・短大卒・大卒（教育年数はない）</td></tr>
+          <tr><td><code>時給</code></td><td>時給（円）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tip"><span class="label">日本語の変数名</span>このデータは変数名が日本語になっている。Rでは日本語の変数名もそのまま使える（<code>lm(時給 ~ 年齢, data = df_wage)</code> のように書く）。ただし、表示されている名前と一字一句同じに書くこと。全角スペースや、似た別の漢字が混ざるとエラーになる。</div>
+
+    <h3>課題1：データを読み込んで眺める</h3>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse"><textarea rows="4"># 50人のデータを読み込み、df_wage という名前を付ける
+df_wage <- read_csv("wagedata01.csv")
+
+df_wage   # 中身を表示する（RStudioでは View(df_wage) で表として眺めてもよい）</textarea></div>
+    <div class="quizbox"><span class="label">課題1</span>学歴ごとの人数を数え、年齢と時給の散布図を描いてみよう。三崎実業と比べて、点の並び方に違いはあるだろうか。
+      <details class="shots"><summary>答えの例</summary>
+        <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="wage theme"><textarea rows="6">df_wage |> count(学歴)   # 学歴ごとの人数
+
+ggplot(df_wage, aes(x = 年齢, y = 時給)) +
+  geom_point(color = "blue", size = 3, alpha = 0.6) +
+  geom_smooth(method = "lm", formula = y ~ x, color = "red", se = FALSE) +
+  labs(title = "年齢と時給の関係（50人のデータ）", x = "年齢", y = "時給（円）")</textarea></div>
+        <p>大卒23人、高卒以下13人、高専卒11人、短大卒3人。点がほぼ直線の上に並んでいて、三崎実業よりも年齢と時給の関係がはっきりしている。三崎実業で見られた60歳前後での時給の落ち込みはなく、年齢が高い人ほど時給が高い。</p>
+      </details>
+    </div>
+
+    <h3>課題2：ミンサー型賃金関数を推定する</h3>
+    <div class="quizbox"><span class="label">課題2</span>次の手順で、このデータのミンサー型賃金関数を推定しよう。
+      <ol>
+        <li>時給の自然対数 <code>ln_wage</code> を作る</li>
+        <li>学歴から教育年数 <code>educ</code> を作る（高卒以下12年、高専卒14年、短大卒14年、大卒16年）</li>
+        <li>潜在経験年数 <code>exper</code>（＝年齢−教育年数−6）と、その二乗 <code>exper2</code> を作る</li>
+        <li><code>lm()</code> で推定し、<code>model_wage</code> という名前を付けて <code>summary()</code> で結果を見る</li>
+      </ol>
+      ヒント：「6.」のコードの、データの名前と変数の名前を書き換える。高専卒と短大卒は、<code>学歴 %in% c("高専卒", "短大卒") ~ 14</code> のように1行にまとめられる。
+      <details class="shots"><summary>答えの例</summary>
+        <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="wage"><textarea rows="16">df_wage <- df_wage |>
+  mutate(
+    ln_wage = log(時給),                                 # 時給の自然対数
+    educ = case_when(
+      学歴 == "高卒以下"                 ~ 12,
+      学歴 %in% c("高専卒", "短大卒")    ~ 14,           # %in% は「どれかに当てはまる」
+      学歴 == "大卒"                     ~ 16
+    ),
+    exper  = 年齢 - educ - 6,                            # 潜在経験年数
+    exper2 = exper^2
+  )
+
+# ミンサー型賃金関数
+model_wage <- lm(ln_wage ~ educ + exper + exper2, data = df_wage)
+summary(model_wage)</textarea></div>
+      </details>
+    </div>
+
+    <h3>課題3：三崎実業の結果と比べる</h3>
+    <div class="prose"><p>2つのデータの推定結果を並べる。<code>model_mincer</code>（三崎実業）がない場合は、「6.」のコードを先に実行する（ブラウザ版では自動で用意される）。</p></div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer model_mincer wage wagevars model_wage"><textarea rows="9"># 係数を並べて比べる
+cbind(三崎実業 = coef(model_mincer),
+      データ50人 = coef(model_wage)) |>
+  round(5)
+
+# 調整済み決定係数を並べて比べる
+c(三崎実業 = summary(model_mincer)$adj.r.squared,
+  データ50人 = summary(model_wage)$adj.r.squared) |>
+  round(4)</textarea></div>
+    <div class="quizbox"><span class="label">課題3</span>2つの結果を比べて、次の問いに2〜3行ずつで答えよう。
+      <ul>
+        <li>教育年数の係数（教育の収益率）は、2つのデータで似ているか</li>
+        <li>経験年数の二乗（<code>exper2</code>）の係数の符号とP値は、どう違うか。それは、課題1で描いた散布図のどんな違いに対応しているか</li>
+        <li>調整済み決定係数はどちらが高いか。決定係数が高いほうが「良いデータ」と言えるだろうか</li>
+      </ul>
+      <details class="shots"><summary>答えの例</summary>
+        <ul>
+          <li><b>教育の収益率：</b>三崎実業は約4.4%、50人のデータは約4.7%で、よく似ている。どちらも教育年数が1年長いと時給が4〜5%ほど高い</li>
+          <li><b>経験年数の二乗：</b>三崎実業はマイナス（−0.00063）で有意。50人のデータはわずかにプラス（＋0.00007）で、P値は0.35と有意ではない。三崎実業では60歳前後で時給が落ちて賃金カーブが頭打ちになっていたが、50人のデータでは年齢が高いほど時給が高く、頭打ちは見られない。また50人と人数が少ないので、曲がり方の違いを見分けにくいことも影響している</li>
+          <li><b>調整済み決定係数：</b>50人のデータは約0.948で、三崎実業の約0.685よりかなり高い。ただし、これはこの架空のデータが「学歴と経験年数でほぼ時給が決まる」ように作られているためである。多様な人を含む現実のデータでは、決定係数はもっと低くなるのが普通で、決定係数が高いこと自体がデータやモデルの良さを意味するわけではない</li>
+        </ul>
+      </details>
+    </div>
+
+    <h3>課題4：学歴別の平均時給と回帰分析の結果が食い違う？</h3>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="wage wagevars"><textarea rows="8"># 学歴ごとの人数・平均時給・平均年齢・平均経験年数
+df_wage |>
+  group_by(学歴) |>
+  summarise(人数 = n(),
+            平均時給 = round(mean(時給)),
+            平均年齢 = round(mean(年齢), 1),
+            平均経験年数 = round(mean(exper), 1)) |>
+  arrange(desc(平均時給))</textarea></div>
+    <div class="quizbox"><span class="label">課題4</span>平均時給は高専卒（3,509円）と高卒以下（3,446円）が高く、大卒（3,165円）はそれより300円ほど低い。一方、課題2の回帰分析では、教育年数の係数はプラスだった。「この会社では学歴が高いほど時給が低い」と言ってよいだろうか。表の平均年齢・平均経験年数に注目して説明しよう。
+      <details class="shots"><summary>答えの例</summary>
+        <p>言えない。高卒以下の社員は平均43.6歳で平均経験年数は約25.6年、高専卒は42.9歳で約22.9年。大卒の社員は平均38.2歳で、約16.2年である。高卒以下や高専卒の社員は、年齢が高く経験年数も長い人が多いので、平均時給が高くなっている。学歴ごとの単純な平均には、学歴の違いと経験年数の違いが混ざっている。</p>
+        <p>回帰分析（重回帰）では、<b>経験年数が同じ人どうしで比べたときの</b>教育年数の効果を測る。経験年数の違いを取り除くと、教育年数が1年長いほど時給は約4.7%高い。複数の要因を同時に考える回帰分析の強みが、ここに表れている。</p>
+      </details>
+    </div>
+
+    <h3>課題5（自宅）：データを点検する</h3>
+    <div class="quizbox"><span class="label">課題5</span>勤続年数（いまの会社で働いた年数）は、潜在経験年数（学校を出てから働いた年数）より長くなることはないはずである。<code>filter()</code> を使って、<code>勤続年数 &gt; exper</code> になっている人を探してみよう。見つかったら、なぜそうなったのか考えよう。
+      <details class="shots"><summary>答えの例</summary>
+        <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="wage wagevars"><textarea rows="2">df_wage |>
+  filter(勤続年数 > exper)</textarea></div>
+        <p>59歳・高卒以下・勤続42年の男性が見つかる。潜在経験年数は 59−12−6＝41年なので、17歳から働いている計算になる。高校を中退して働き始めた、学歴の記録の誤り、勤続年数の入力ミスなど、いくつかの可能性がある。分析を始める前にこうした不自然な値がないかを確かめておくことも、実証分析の大切な手順である。</p>
+      </details>
+    </div>
+
+    <h3>課題6（自宅）：変数を加えてみる</h3>
+    <div class="quizbox"><span class="label">課題6</span><code>model_wage</code> に、(1) 勤続年数、(2) 性別 をそれぞれ加えて推定し、調整済み決定係数と係数を見てみよう。性別のような文字の変数も、そのまま <code>+ 性別</code> と書けば回帰分析に入れられる。
+      <details class="shots"><summary>答えの例</summary>
+        <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="wage wagevars model_wage"><textarea rows="12"># (1) 勤続年数を加える（拡張型ミンサー型賃金関数）
+model_wage_t <- lm(ln_wage ~ educ + exper + exper2 + 勤続年数, data = df_wage)
+summary(model_wage_t)
+
+# (2) 性別を加える
+model_wage_s <- lm(ln_wage ~ educ + exper + exper2 + 性別, data = df_wage)
+summary(model_wage_s)
+
+c(基本形 = summary(model_wage)$adj.r.squared,
+  勤続年数を追加 = summary(model_wage_t)$adj.r.squared,
+  性別を追加 = summary(model_wage_s)$adj.r.squared) |> round(4)</textarea></div>
+        <ul>
+          <li><b>勤続年数：</b>係数はほぼ0（P値0.90）で、調整済み決定係数は0.9479から0.9468へ下がる。三崎実業と同じく、勤続年数を加えても説明力は上がらない</li>
+          <li><b>性別：</b><code>性別男性</code> という行が表示される。これは「女性と比べて、男性の対数時給がどれだけ高いか」を表し、約0.039（約3.9%）。P値は0.057で、0.05をわずかに上回る。調整済み決定係数は0.9509に上がる。教育年数や経験年数が同じでも男女で時給に差があるのか。これが次回のテーマである</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- 11 -->
   <section id="summary">
-    <h2>10. まとめと次回予告</h2>
+    <h2>11. まとめと次回予告</h2>
     <div class="tablewrap">
       <table class="vars">
         <thead><tr><th>やりたいこと</th><th>Rのコード</th></tr></thead>
@@ -903,10 +1046,13 @@ options(width = 80, warn = 1)
 `;
 
 /* ---------- webR の起動と実行 ---------- */
-const DATA_FILE = 'misaki_employees.csv';
-const DATA_URL = 'https://munetomoando.github.io/labor24/' + DATA_FILE;
-async function fetchData() {
-  for (const u of [DATA_FILE, DATA_URL]) {
+// ブラウザ版Rの作業ディレクトリに置いておくデータ（ページと同じ場所 → 予備のURL の順に探す）
+const DATA_FILES = [
+  ['misaki_employees.csv', 'https://munetomoando.github.io/labor24/misaki_employees.csv'],
+  ['wagedata01.csv', 'https://munetomoando.github.io/labor25/wagedata01.csv'],
+];
+async function fetchData(name, fallback) {
+  for (const u of [name, fallback]) {
     try {
       const r = await fetch(u, { cache: 'no-cache' });
       if (r.ok) return new Uint8Array(await r.arrayBuffer());
@@ -935,8 +1081,10 @@ async function startR() {
     await w.init();
     await w.evalRVoid(R_SETUP);
     // 三崎実業のデータを、ブラウザ版Rの作業ディレクトリに置いておく（RStudioで作業ディレクトリに置いたのと同じ状態にする）
-    const csv = await fetchData();
-    if (csv) await w.FS.writeFile('/home/web_user/' + DATA_FILE, csv);
+    for (const [name, fallback] of DATA_FILES) {
+      const csv = await fetchData(name, fallback);
+      if (csv) await w.FS.writeFile('/home/web_user/' + name, csv);
+    }
     webR = w;
     setStatus('ready', 'ブラウザ版R：準備完了');
     return w;
@@ -1025,6 +1173,21 @@ const PRE = {
     need: '!exists("model_ext", envir = globalenv(), inherits = FALSE)',
     code: 'model_ext <- lm(ln_wage ~ educ + exper + exper2 + tenure, data = misaki)',
     label: 'model_ext <- lm(ln_wage ~ educ + exper + exper2 + tenure, data = misaki)',
+  },
+  wage: {
+    need: '!exists("df_wage", envir = globalenv(), inherits = FALSE)',
+    code: 'df_wage <- readr::read_csv("wagedata01.csv", show_col_types = FALSE)',
+    label: 'df_wage <- read_csv("wagedata01.csv")',
+  },
+  wagevars: {
+    need: '!all(c("ln_wage", "educ", "exper", "exper2") %in% names(df_wage))',
+    code: 'df_wage <- dplyr::mutate(df_wage, ln_wage = log(時給), educ = dplyr::case_when(学歴 == "高卒以下" ~ 12, 学歴 %in% c("高専卒", "短大卒") ~ 14, 学歴 == "大卒" ~ 16), exper = 年齢 - educ - 6, exper2 = exper^2)',
+    label: '「10.」課題2の ln_wage・educ・exper・exper2 を作るコード',
+  },
+  model_wage: {
+    need: '!exists("model_wage", envir = globalenv(), inherits = FALSE)',
+    code: 'model_wage <- lm(ln_wage ~ educ + exper + exper2, data = df_wage)',
+    label: 'model_wage <- lm(ln_wage ~ educ + exper + exper2, data = df_wage)',
   },
   theme: {
     need: 'local({ t <- ggplot2::theme_get(); identical(t$text$family, "") && identical(t$text$size, 11) })',
@@ -1118,11 +1281,13 @@ function hintFor(t) {
     if (m[1] === 'ln_wage') s += ' 「4.」の ln_wage を作るコード（mutate(ln_wage = log(wage_hourly))）を先に実行しましょう。';
     if (/^(educ|exper|exper2)$/.test(m[1])) s += ' 「6.」の educ・exper・exper2 を作るコードを先に実行しましょう。';
     if (/^model_/.test(m[1])) s += ` ${m[1]} を lm() で推定するコードを先に実行しましょう。`;
+    if (m[1] === 'df_wage') s += ' 「10.」課題1の read_csv("wagedata01.csv") の行を先に実行しましょう。';
+    if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(m[1])) s += ' 日本語の変数名は、表示されている名前と一字一句同じに書きましょう（全角スペースや似た漢字に注意）。lm() や ggplot() で data = df_wage を指定しているかも確認しましょう。';
     if (m[1] === 'educ_group') s += ' 課題の答えの例の最初の部分（educ_group を作るコード）を先に実行しましょう。';
     return s;
   }
   if (/does not exist in current working directory|cannot open file|No such file/.test(t))
-    return 'ファイルが見つかりません。作業ディレクトリ（Files タブの歯車 → Set As Working Directory）が、misaki_employees.csv を置いたフォルダになっているか確認しましょう。うまくいかなければ、コメントにある Web 上のファイルを読み込む行を使いましょう。';
+    return 'ファイルが見つかりません。作業ディレクトリ（Files タブの歯車 → Set As Working Directory）が、misaki_employees.csv や wagedata01.csv を置いたフォルダになっているか確認しましょう。うまくいかなければ、コメントにある Web 上のファイルを読み込む行を使いましょう。';
   if (/unexpected '>'/.test(t))
     return 'パイプ |> が使えないのは、Rのバージョンが古い（4.1より前）ためかもしれません。Rを新しくするか、|> を %>% に置き換えて実行しましょう。';
   if (/font family/.test(t))
