@@ -303,7 +303,7 @@ misaki <- read_csv("misaki_employees.csv")
 # ファイルが見つからないと言われたら、Web上のファイルを直接読み込んでもよい
 # misaki <- read_csv("https://munetomoando.github.io/labor24/misaki_employees.csv")</textarea></div>
     <div class="code" data-where="Rのコード（RStudioを起動するたびに実行）" data-needs="tidyverse"><textarea rows="6">library(showtext)
-font_add_google("Noto Sans JP", "notosansjp")   # 日本語フォントを取り込み、notosansjp という名前で登録
+font_add_google("Noto Sans JP", "notosansjp")   # 日本語フォントを取り込み、notosansjp として登録
 showtext_auto()                                  # 登録したフォントを図で使えるようにする
 
 # これから描く図のテーマ、文字の大きさ、フォントをまとめて決める
@@ -327,6 +327,60 @@ misaki |>
     <div class="prose">
       <p>この点の集まりに、もっとも当てはまりの良い直線を引くことを考える。直線は「時給 ＝ 切片 ＋ 傾き × 年齢」と書ける。データからこの切片と傾きを求めるのが<b>回帰分析</b>（最小二乗法）である。</p>
     </div>
+
+    <h3>なぜズレの「二乗」を最小にするのか</h3>
+    <div class="prose">
+      <p>社員一人ひとりについて、実際の時給と直線の値（その年齢で直線が示す時給）の差を<b>ズレ</b>（残差）と呼ぶ。直線より上にいる人のズレはプラス、下にいる人のズレはマイナスになる。「ズレが全体として最も小さい直線」を選びたいが、ズレの合計の仕方はいくつか考えられる。</p>
+      <p><b>ズレをそのまま足すのはダメ。</b>プラスとマイナスが打ち消し合うからである。実は、平均年齢・平均時給の点（約39.8歳、約3,533円）を通る直線なら、傾きがいくつであっても、ズレの和はちょうど0になる。年齢と時給は無関係だと言っているのと同じ横一直線（傾き0）でさえ、ズレの和は0になる。「ズレの和が最小（0）になる直線」は無数にあり、1本に決められない。</p>
+      <p>そこで、符号を消してから足す。方法は「絶対値の和」と「二乗の和」の2つが考えられる。平均の点を通る4本の直線で、3通りの合計を比べてみよう。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki"><textarea rows="19">x_bar <- mean(misaki$age)            # 平均年齢
+y_bar <- mean(misaki$wage_hourly)    # 平均時給
+
+# 傾きを決めると、直線とのズレを3通りに合計した値を返す関数
+zure <- function(slope) {
+  # 平均の点を通るように切片を決める
+  intercept <- y_bar - slope * x_bar
+  # ズレ ＝ 実際の時給 − 直線の値
+  e <- misaki$wage_hourly - (intercept + slope * misaki$age)
+  c(傾き = slope,
+    ズレの和 = round(sum(e)),
+    絶対値の和 = round(sum(abs(e))),
+    二乗の和 = round(sum(e^2)))
+}
+
+# 傾き0・30・56・100の4本の直線で比べる
+rbind(zure(0), zure(30), zure(56), zure(100))</textarea></div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki theme"><textarea rows="11"># 4本の直線を散布図に重ねて描く
+cand <- tibble(slope = c(0, 30, 56, 100)) |>
+  mutate(intercept = mean(misaki$wage_hourly) - slope * mean(misaki$age))
+
+ggplot(misaki, aes(x = age, y = wage_hourly)) +
+  geom_point(color = "gray50", alpha = 0.6) +
+  geom_abline(data = cand,
+              aes(intercept = intercept, slope = slope, color = factor(slope)),
+              linewidth = 1) +
+  labs(title = "平均の点を通る4本の直線", x = "年齢", y = "時給（円）", color = "傾き")</textarea></div>
+    <div class="prose">
+      <p>4本とも「ズレの和」は0で、区別がつかない。一方「二乗の和」は、傾き56の直線で最も小さくなる（約2,290万）。データに明らかに合っていない横一直線（約4,948万）や傾き100の直線（約3,907万）は、大きな値になる。<b>二乗の和が最も小さくなる直線を選ぶのが最小二乗法</b>で、このあと使う <code>lm()</code> もこの直線を計算している。</p>
+      <p>では、絶対値ではなく二乗を使うのはなぜか。おもな理由は次の4つである。</p>
+    </div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>理由</th><th>説明</th></tr></thead>
+        <tbody>
+          <tr><td>大きなズレを重く見る</td><td>ズレが10の人が1人いる場合と、ズレが5の人が2人いる場合を比べる。絶対値の和はどちらも10だが、二乗の和は100と50になる。二乗を使うと、一部の人だけが直線から大きく外れるような直線は選ばれにくくなる</td></tr>
+          <tr><td>答えが公式で1つに決まる</td><td>二乗の和は、傾きと切片について「お椀の形」のなめらかな関数になるので、微分して0とおけば答えが1つに決まり、公式で計算できる（単回帰の傾き ＝ xとyの共分散 ÷ xの分散）。絶対値の和には「角」があって微分できない点があり、公式がない。答えが1つに決まらないこともある</td></tr>
+          <tr><td>平均とつながる</td><td>データを1つの数で代表させるとき、二乗の和を最小にする数は<b>平均</b>、絶対値の和を最小にする数は<b>中央値</b>になる。最小二乗法は「年齢ごとの平均的な時給」を直線で表す方法だと言える</td></tr>
+          <tr><td>統計的に良い性質がある</td><td>誤差項についての一定の条件のもとでは、最小二乗法で求めた係数は、偏りがなく、ばらつきが最も小さい推定値になる（ガウス＝マルコフ定理）。このため、P値などの判断の仕組みも最小二乗法を前提に整えられてきた</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki"><textarea rows="2"># 傾きの公式：xとyの共分散 ÷ xの分散（このあと lm() で求める傾きと一致する）
+cov(misaki$age, misaki$wage_hourly) / var(misaki$age)</textarea></div>
+    <div class="tip"><span class="label">絶対値を使う方法もある</span>絶対値の和を最小にする方法（最小絶対偏差法、中央値回帰）も実際に使われている。二乗を使う方法は大きなズレを重く見るぶん、極端に外れた値（外れ値）に直線が引っ張られやすい。絶対値を使う方法は外れ値の影響を受けにくい。どちらが正しいというより、目的に応じて選ぶものである。標準的に使われるのは最小二乗法で、この授業でもこれを使う。</div>
+    <div class="note"><span class="label">平均の点を通るとズレの和が0になる理由（興味のある人向け）</span>直線を「切片 a ＋ 傾き b × 年齢」とすると、ズレの和は「時給の合計 − 人数 × a − b × 年齢の合計」＝ 人数 ×（平均時給 − a − b × 平均年齢）になる。直線が平均の点を通るとき、平均時給 ＝ a ＋ b × 平均年齢 なので、カッコの中が0になり、b がいくつでもズレの和は0になる。最小二乗法で求めた直線も、必ず平均の点を通る。</div>
+    <h3>回帰分析の式と、Rでの計算</h3>
     <div class="formula">時給 ＝ β<sub>0</sub> ＋ β<sub>1</sub> × 年齢 ＋ u</div>
     <div class="prose">
       <p>β<sub>0</sub>（ベータ・ゼロ）が切片、β<sub>1</sub> が傾き。u は誤差項で、年齢だけでは説明できない部分（学歴、部署、本人の能力など）をまとめたもの。説明される側の時給を<b>被説明変数</b>、説明する側の年齢を<b>説明変数</b>と呼ぶ。説明変数が1つだけの回帰分析を<b>単回帰分析</b>という。</p>
@@ -633,14 +687,15 @@ c(
         <li>描けたら、グループの間で曲線の高さや形がどう違うかを説明してみよう</li>
       </ul>
       <details class="shots"><summary>答えの例</summary>
-        <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer theme" data-plot="760x500"><textarea rows="16"># 学歴を3つのグループに分ける
+        <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer theme" data-plot="760x500"><textarea rows="17"># 学歴を3つのグループに分ける
 misaki <- misaki |>
   mutate(educ_group = case_when(
     educ <= 14 ~ "高校・短大等",
     educ == 16 ~ "大学",
     educ == 18 ~ "大学院"
   ),
-  educ_group = factor(educ_group, levels = c("高校・短大等", "大学", "大学院")))   # 凡例の並び順を決める
+  # 凡例の並び順を決める
+  educ_group = factor(educ_group, levels = c("高校・短大等", "大学", "大学院")))
 
 # グループごとに色を変えた散布図と、経験年数の二次式の曲線
 ggplot(misaki, aes(x = exper, y = ln_wage, color = educ_group)) +
