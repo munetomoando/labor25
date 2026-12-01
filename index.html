@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="安藤至大">
+<title>実証分析の手法：ミンサー型賃金関数 | 労働経済論 12月2日</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #fffcf5; --surface: #ffffff; --ink: #1d2140; --muted: #4a4f6a;
+  --line: #1d2140; --shadow: #1d2140;
+  --accent: #2747d6; --accent-soft: #e6ebff;
+  --coral: #ff6f59; --coral-soft: #ffe8e3;
+  --yellow: #ffc83d; --yellow-soft: #fff4d4;
+  --pass-fill: #3ccf91; --pass-soft: #ddf7ea;
+  --code-bg: #f6f3ea; --out-bg: #ffffff; --err: #b3261e; --warn: #8a5a00;
+  --on-fill: #1d2140;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14173a; --surface: #1f2452; --ink: #fff8ea; --muted: #c3c6e0;
+    --line: #fff8ea; --shadow: #070920;
+    --accent: #8fa6ff; --accent-soft: #2a3170;
+    --coral-soft: #4a2a33; --yellow-soft: #4a3f1f; --pass-soft: #1e4a3c;
+    --code-bg: #171b44; --out-bg: #12153a; --err: #ff9b8f; --warn: #ffd27a;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 72px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Noto Sans JP", system-ui, sans-serif; font-size: 16px; line-height: 1.85;
+}
+h1, h2, h3, .btn, .label, .status, nav { font-family: "Zen Maru Gothic", "Noto Sans JP", sans-serif; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code { font-family: var(--mono); font-size: .92em; background: var(--code-bg); padding: .05em .35em; border-radius: 6px; }
+
+/* ヘッダーと状態バー */
+.topbar {
+  position: sticky; top: 0; z-index: 10; background: var(--surface);
+  border-bottom: 2px solid var(--line);
+}
+.topbar-inner { max-width: 980px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.topbar .course { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; margin-right: auto; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); border: 2px solid var(--line); }
+.status[data-phase="ready"] .dot { background: var(--pass-fill); }
+.status[data-phase="starting"] .dot, .status[data-phase="busy"] .dot { background: var(--yellow); animation: blink 1s steps(2) infinite; }
+.status[data-phase="failed"] .dot { background: var(--coral); }
+@keyframes blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
+@media (max-width: 600px) { .topbar { position: static; } html { scroll-padding-top: 0; } }
+
+.wrap { max-width: 980px; margin: 0 auto; padding: 24px 20px 80px; }
+.hero { margin: 16px 0 28px; }
+.hero .date { display: inline-block; font-family: "Zen Maru Gothic", sans-serif; font-weight: 700; background: var(--yellow); color: var(--on-fill); border: 2px solid var(--line); border-radius: 999px; padding: 2px 14px; }
+.hero h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.3; margin: 12px 0 8px; font-weight: 900; }
+.hero p { color: var(--muted); margin: 0; max-width: 72ch; }
+
+.card { background: var(--surface); border: 2px solid var(--line); border-radius: 24px; box-shadow: 5px 5px 0 var(--shadow); padding: 20px 24px; margin: 20px 0; }
+.card h2 { margin-top: 0; }
+.howto { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.howto > div { border-radius: 16px; padding: 12px 16px; }
+.howto .local { background: var(--accent-soft); }
+.howto .web { background: var(--yellow-soft); }
+.howto h3 { margin: 0 0 4px; font-size: 17px; }
+.howto ul { margin: 4px 0 0; padding-left: 1.2em; }
+@media (max-width: 720px) { .howto { grid-template-columns: 1fr; } }
+
+nav.toc ol { margin: 0; padding-left: 0; list-style: none; counter-reset: sec; }
+nav.toc li { padding-left: 2.2em; position: relative; }
+nav.toc li:not(.tocpart)::before { counter-increment: sec; content: counter(sec) "."; position: absolute; left: .4em; color: var(--muted); }
+nav.toc li.tocpart { padding-left: 0; margin-top: 8px; font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; color: var(--accent); }
+nav.toc li { font-weight: 700; }
+
+
+section { margin-top: 48px; }
+.part { margin: 64px 0 0; padding: 16px 20px; border: 2px solid var(--line); border-radius: 20px; background: var(--yellow); color: var(--on-fill); box-shadow: 5px 5px 0 var(--shadow); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.part .partno { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: 15px; border: 2px solid var(--on-fill); border-radius: 999px; padding: 0 12px; background: #fff; }
+.part .parttitle { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: 22px; }
+.part .partnote { flex-basis: 100%; font-size: 14px; }
+h2 { font-size: 26px; font-weight: 900; line-height: 1.4; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 4px solid var(--coral); display: inline-block; }
+h3 { font-size: 20px; font-weight: 700; margin: 32px 0 8px; }
+.prose { max-width: 72ch; }
+.prose p { margin: .4em 0 .8em; }
+ol.steps { padding-left: 1.4em; max-width: 72ch; }
+ol.steps > li { margin-bottom: 10px; }
+
+.note, .warnbox, .tip { border: 2px solid var(--line); border-radius: 16px; padding: 12px 16px; margin: 16px 0; max-width: 78ch; }
+.note { background: var(--accent-soft); }
+.tip { background: var(--pass-soft); }
+.warnbox { background: var(--coral-soft); }
+.note > .label, .warnbox > .label, .tip > .label { font-weight: 900; display: block; margin-bottom: 2px; }
+.warnbox ul, .note ul, .tip ul { margin: 4px 0; padding-left: 1.2em; }
+
+/* 画像 */
+figure { margin: 12px 0 20px; max-width: 720px; }
+figure img { display: block; width: 100%; height: auto; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 4px; }
+details.shots { margin: 8px 0 20px; max-width: 760px; }
+details.shots > summary { cursor: pointer; font-weight: 700; color: var(--accent); font-family: "Zen Maru Gothic", sans-serif; }
+details.shots[open] > summary { margin-bottom: 8px; }
+.shotgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.shotgrid figure { margin: 0; }
+.img-missing { border: 2px dashed var(--muted); border-radius: 12px; padding: 16px; color: var(--muted); font-size: 14px; }
+
+/* RStudio の画面構成図 */
+.panes { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 8px; max-width: 640px; margin: 12px 0 20px; border: 2px solid var(--line); border-radius: 16px; padding: 8px; background: var(--surface); }
+.pane { border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.6; min-height: 92px; }
+.pane b { display: block; font-family: "Zen Maru Gothic", sans-serif; font-size: 15px; }
+.pane.src { background: var(--yellow-soft); }
+figure.shot { max-width: 760px; margin: 12px 0 16px; }
+.shotbox { position: relative; }
+.shotbox img { display: block; width: 100%; height: auto; border: 2px solid var(--line); border-radius: 12px; }
+.badge { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: clamp(11px, 2vw, 16px); color: #1d2140; border: 2px solid #1d2140; border-radius: 999px; padding: 2px 12px; box-shadow: 3px 3px 0 #1d2140; }
+.badge.b1 { background: #ffe9a8; } .badge.b2 { background: #cfd9ff; } .badge.b3 { background: #bdf0d6; } .badge.b4 { background: #ffd2c9; }
+.pane.con { background: var(--accent-soft); }
+.pane.env { background: var(--pass-soft); }
+.pane.files { background: var(--coral-soft); }
+
+/* コード */
+.code { border: 2px solid var(--line); border-radius: 16px; background: var(--code-bg); margin: 12px 0 18px; overflow: hidden; max-width: 860px; }
+.code-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 2px solid var(--line); background: var(--surface); flex-wrap: wrap; }
+.code-bar .where { font-size: 13px; font-weight: 700; color: var(--muted); margin-right: auto; font-family: "Zen Maru Gothic", sans-serif; }
+.btn { font-weight: 700; font-size: 14px; border: 2px solid var(--line); border-radius: 999px; padding: 3px 14px; cursor: pointer; background: var(--surface); color: var(--ink); box-shadow: 2px 2px 0 var(--shadow); }
+.btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.btn:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn.copy { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn.copy { color: #14173a; } }
+.btn.run { background: var(--yellow-soft); }
+.btn[disabled] { opacity: .55; cursor: wait; }
+.code textarea {
+  display: block; width: 100%; border: 0; resize: vertical; background: transparent; color: var(--ink);
+  font-family: var(--mono); font-size: 14.5px; line-height: 1.6; padding: 12px 14px; tab-size: 2; white-space: pre; overflow-x: auto;
+}
+.out { border-top: 2px dashed var(--line); background: var(--out-bg); padding: 10px 14px; }
+.out pre { margin: 0; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; white-space: pre; overflow-x: auto; }
+.out .echo { color: var(--muted); }
+.out .err { color: var(--err); font-weight: 700; }
+.out .warn { color: var(--warn); }
+.out .msg { color: var(--muted); }
+.out .note-line { color: var(--muted); font-style: italic; }
+.out .hint { font-family: "Noto Sans JP", sans-serif; white-space: normal; background: var(--coral-soft); border-radius: 10px; padding: 6px 10px; margin: 6px 0; font-size: 14px; color: var(--ink); }
+.out canvas { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid var(--muted); border-radius: 8px; background: #fff; }
+.out img.plot { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid var(--muted); border-radius: 8px; background: #fff; }
+.filenote { max-width: 980px; margin: 12px auto 0; padding: 0 20px; }
+.out .running { color: var(--muted); font-size: 14px; }
+.viewer { margin: 8px 0; }
+.viewer .vt { font-weight: 700; font-size: 14px; margin-bottom: 4px; font-family: "Zen Maru Gothic", sans-serif; }
+.viewer .scroll { max-height: 380px; overflow: auto; border: 1px solid var(--muted); border-radius: 8px; }
+.viewer table { border-collapse: collapse; font-family: var(--mono); font-size: 13px; }
+.viewer th, .viewer td { padding: 2px 10px; border-bottom: 1px solid rgba(127,127,127,.25); white-space: nowrap; text-align: right; }
+.viewer th { position: sticky; top: 0; background: var(--surface); }
+.viewer td:first-child, .viewer th:first-child { color: var(--muted); }
+.out-tools { display: flex; justify-content: flex-end; margin-top: 6px; }
+.out-tools button { font-size: 12px; padding: 1px 10px; box-shadow: none; }
+
+.quizbox { border: 2px solid var(--line); border-radius: 16px; padding: 12px 16px; margin: 16px 0; max-width: 78ch; background: var(--yellow-soft); }
+.quizbox > .label { font-weight: 900; display: block; margin-bottom: 2px; }
+.quizbox ul { margin: 4px 0; padding-left: 1.2em; }
+.src { font-size: 13px; color: var(--muted); margin: 6px 0 0; max-width: 78ch; line-height: 1.6; }
+.tablewrap { overflow-x: auto; max-width: 78ch; margin: 12px 0; }
+table.vars { border-collapse: collapse; font-size: 14.5px; width: 100%; background: var(--surface); border: 2px solid var(--line); border-radius: 12px; }
+table.vars.nums td { text-align: right; font-family: var(--mono); }
+table.vars.nums thead th:not(:first-child) { text-align: right; }
+table.vars th, table.vars td { text-align: left; padding: 6px 12px; border-bottom: 1px solid rgba(127,127,127,.3); vertical-align: top; }
+table.vars th { font-family: "Zen Maru Gothic", sans-serif; background: var(--accent-soft); }
+.formula { font-family: "Zen Maru Gothic", sans-serif; font-weight: 700; text-align: center; background: var(--surface); border: 2px dashed var(--line); border-radius: 12px; padding: 10px 16px; margin: 12px 0; max-width: 72ch; }
+.kbd { font-family: var(--mono); font-size: 13px; border: 1.5px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 0 6px; background: var(--surface); }
+footer { margin-top: 64px; color: var(--muted); font-size: 14px; border-top: 2px solid var(--line); padding-top: 16px; }
+.code[data-local] .code-bar .where::after { content: "（ブラウザ版では実行できません）"; font-weight: 400; }
+.quizbox details.shots { margin: 6px 0 2px; }
+.submitform { border: 2px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 4px 4px 0 var(--shadow); padding: 16px 18px; margin: 16px 0; max-width: 78ch; }
+.sf-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.sf-row label { font-weight: 700; font-family: "Zen Maru Gothic", "Noto Sans JP", sans-serif; }
+.sf-row input, .sf-row select, .sf-row textarea { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; width: 100%; }
+.sf-row textarea { resize: vertical; line-height: 1.7; }
+.sf-row input:focus-visible, .sf-row select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sf-count { font-size: 13px; color: var(--muted); align-self: flex-end; }
+.sf-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn.primary { background: var(--accent); color: #fff; font-size: 16px; padding: 6px 22px; }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #14173a; } }
+.sf-status { font-weight: 700; }
+.sf-status.ok { color: var(--ink); background: var(--pass-soft); border-radius: 8px; padding: 2px 10px; }
+.sf-status.ng { color: var(--err); }
+a.btn { display: inline-block; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <span class="course">労働経済論　12月2日</span>
+    <span class="status" id="rstatus" data-phase="idle" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="rstatus-text">ブラウザ版R：未起動</span></span>
+    <button class="btn" id="btn-start" type="button">ブラウザ版Rを準備</button>
+    <button class="btn" id="btn-restart" type="button" hidden>再起動</button>
+  </div>
+</div>
+
+<div class="filenote" id="filenote" hidden><div class="note" style="margin:0"><span class="label">このページはファイルとして直接開かれています</span>この開き方では「ブラウザで実行」が動きません（特にSafari）。授業のWebページ（https:// で始まるURL）から開いてください。</div></div>
+
+
+<main class="wrap">
+  <header class="hero">
+    <span class="date">2026年12月2日</span>
+    <h1>実証分析の手法：ミンサー型賃金関数</h1>
+    <p>賃金は何によって決まるのか。三崎実業株式会社の社員120人のデータを使い、Rの <code>lm()</code> で回帰分析を行います。年齢だけで時給を説明するところから始めて、時給の対数をとる意味、決定係数の読み方を確認し、最後に労働経済学の定番である<b>ミンサー型賃金関数</b>（教育年数と経験年数で賃金を説明するモデル）を推定します。</p>
+  </header>
+
+  <div class="card" id="howto">
+    <h2>このページの使い方</h2>
+    <div class="howto">
+      <div class="web">
+        <h3>授業中：このページ（ブラウザ）で</h3>
+        <ul>
+          <li>コードの右上の「<b>▶ ブラウザで実行</b>」を押すと、このページ上でRが動く。インストールは不要</li>
+          <li>上から順に実行する。途中で作った変数や結果を、あとのコードで使う</li>
+          <li>初回はパッケージの読み込みに数十秒かかる。動かなくなったら上の「再起動」。ページを閉じると結果は消える</li>
+        </ul>
+      </div>
+      <div class="local">
+        <h3>復習：講義のあとに自分のRStudioで</h3>
+        <ul>
+          <li>コードの右上の「<b>コピー</b>」を押して、RStudioのRスクリプトに貼り付け、同じ作業をもう一度やってみる（実行は <span class="kbd">Ctrl</span>＋<span class="kbd">Enter</span>、Macは <span class="kbd">⌘</span>＋<span class="kbd">Return</span>）</li>
+          <li>作ったRスクリプトは保存しておく。次回以降の分析でも使う</li>
+        </ul>
+      </div>
+    </div>
+    <p class="prose" style="margin:12px 0 0">コードは書き換えて実行できます（「元に戻す」で元のコードに戻ります）。説明変数を入れ替えて、結果がどう変わるかを試してみましょう。</p>
+  </div>
+
+  <nav class="card toc" aria-label="目次">
+    <ol>
+      <li class="tocpart">準備</li>
+      <li><a href="#question">賃金は何によって決まるのか</a></li>
+      <li><a href="#prep">パッケージとデータの読み込み</a></li>
+      <li class="tocpart">年齢で時給を説明する</li>
+      <li><a href="#simple">年齢が1歳増えると時給はいくら増えるか</a></li>
+      <li><a href="#log">時給の対数をとる</a></li>
+      <li><a href="#tenure">勤続年数を加える：調整済み決定係数</a></li>
+      <li class="tocpart">ミンサー型賃金関数</li>
+      <li><a href="#mincer">ミンサー型賃金関数を推定する</a></li>
+      <li><a href="#profile">推定結果を読み解く：賃金カーブ</a></li>
+      <li><a href="#task">課題：学歴別の賃金カーブを描く</a></li>
+      <li><a href="#jpsed">全国就業実態パネル調査で何が調べられるか</a></li>
+      <li><a href="#summary">まとめと次回予告</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section id="question">
+    <h2>1. 賃金は何によって決まるのか</h2>
+    <div class="prose">
+      <p>前回は、三崎実業の社員120人のデータを図にした。年齢と時給の散布図を描くと、年齢が高い人ほど時給も高いという右上がりの関係が見えた。今日はこの関係を<b>数字で</b>表す。「年齢が1歳増えると、時給はいくら増えるのか」「年齢よりもうまく賃金を説明できる要因はあるか」を、回帰分析で調べていく。</p>
+      <p>図で見た関係を数字にすると、次のことができるようになる。</p>
+      <ul>
+        <li>関係の大きさを言える（1歳あたり何円、何%）</li>
+        <li>たまたま右上がりに見えただけなのかを判断できる（P値）</li>
+        <li>複数の要因を同時に考え、どのモデルがデータをよく説明するかを比べられる（決定係数）</li>
+      </ul>
+    </div>
+    <h3>今日のデータ：三崎実業の社員120人</h3>
+    <div class="prose">
+      <p>テレワークの回（後期第7回）から使っている、三崎実業株式会社（架空の会社・架空のデータ）の本社正社員120人のデータ。今日使うのは主に次の変数。</p>
+    </div>
+    <div class="note"><span class="label">データのファイル</span><ul><li><b>授業中（▶ ブラウザで実行）：</b>ダウンロードは不要。データはこのページが自動で用意する</li><li><b>復習（RStudio）：</b>配布した <code>misaki_employees.csv</code> を使う。手元にない人は <a href="https://munetomoando.github.io/labor24/misaki_employees.csv" download>ここからダウンロード</a> し、Rスクリプトと同じフォルダに保存しておく</li></ul></div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>変数名</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td><code>age</code></td><td>年齢（2026年4月1日時点）</td></tr>
+          <tr><td><code>educ_level</code></td><td>最終学歴（高校／短大・高専・専門／大学／大学院）</td></tr>
+          <tr><td><code>educ_years</code></td><td>教育年数（高校12、短大・高専・専門14、大学16、大学院18）</td></tr>
+          <tr><td><code>tenure</code></td><td>勤続年数（三崎実業に入社してからの年数）</td></tr>
+          <tr><td><code>potential_exp</code></td><td>潜在経験年数（＝年齢−教育年数−6）。学校を出てから働いてきた年数の目安</td></tr>
+          <tr><td><code>wage_hourly</code></td><td>時給（円）。月給を所定労働時間で割った値</td></tr>
+          <tr><td><code>sex</code>・<code>dept</code>・<code>workstyle</code></td><td>性別・部署・勤務形態（今日は使わない。次回以降に使う）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="prep">
+    <h2>2. パッケージとデータの読み込み</h2>
+    <div class="prose">
+      <p>前回と同じ準備をする。授業中は、下の2つのコードをそのまま「▶ ブラウザで実行」すればよい（パッケージとデータはこのページが自動で用意する）。</p>
+      <p><b>復習でRStudioを使うとき</b>は、次の2つを先にやっておく。</p>
+      <ul>
+        <li>tidyverse と showtext をまだインストールしていなければ、<code>install.packages("tidyverse")</code> と <code>install.packages("showtext")</code> を実行する（最初の1回だけ）</li>
+        <li>右下の <b>Files</b> タブで <code>misaki_employees.csv</code> を置いたフォルダまで移動し、歯車マーク（<b>More</b>）→ <b>Set As Working Directory</b> で作業ディレクトリにする</li>
+      </ul>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse"><textarea rows="7">library(tidyverse)   # パッケージを読み込む（RStudioを起動するたびに必要）
+
+# 作業ディレクトリにある CSV ファイルを読み込み、misaki という名前を付ける
+misaki <- read_csv("misaki_employees.csv")
+
+# ファイルが見つからないと言われたら、Web上のファイルを直接読み込んでもよい
+# misaki <- read_csv("https://munetomoando.github.io/labor24/misaki_employees.csv")</textarea></div>
+    <div class="code" data-where="Rのコード（RStudioを起動するたびに実行）" data-needs="tidyverse"><textarea rows="6">library(showtext)
+font_add_google("Noto Sans JP", "notosansjp")   # 日本語フォントを取り込み、notosansjp という名前で登録
+showtext_auto()                                  # 登録したフォントを図で使えるようにする
+
+# これから描く図のテーマ、文字の大きさ、フォントをまとめて決める
+theme_set(theme_minimal(base_size = 13, base_family = "notosansjp"))</textarea></div>
+    <div class="note"><span class="label">うまくいかないとき</span><code>font_add_google()</code> がエラーになる場合は上の3行は飛ばして、Windowsなら <code>theme_set(theme_minimal(base_size = 13))</code>、Macなら <code>theme_set(theme_minimal(base_size = 13, base_family = "Hiragino Sans"))</code> を実行する。</div>
+    <div class="prose"><p>今日使う変数だけを取り出して、データを眺めておく。</p></div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki"><textarea rows="3"># 今日使う変数だけを取り出して表示する
+misaki |>
+  select(id, age, educ_level, educ_years, tenure, potential_exp, wage_hourly)</textarea></div>
+  </section>
+
+  <div class="part"><span class="partno">PART 1</span><span class="parttitle">年齢で時給を説明する</span><span class="partnote">まずは説明変数が1つだけのモデルで、回帰分析の結果の読み方を身につける。</span></div>
+
+  <!-- 3 -->
+  <section id="simple">
+    <h2>3. 年齢が1歳増えると時給はいくら増えるか</h2>
+    <div class="prose"><p>前回描いた、年齢と時給の散布図から始める。</p></div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki theme"><textarea rows="4">ggplot(misaki, aes(x = age, y = wage_hourly)) +
+  geom_point(color = "blue", size = 3, alpha = 0.6) +
+  labs(title = "年齢と時給の関係", x = "年齢", y = "時給（円）")</textarea></div>
+    <div class="prose">
+      <p>この点の集まりに、もっとも当てはまりの良い直線を引くことを考える。直線は「時給 ＝ 切片 ＋ 傾き × 年齢」と書ける。データからこの切片と傾きを求めるのが<b>回帰分析</b>（最小二乗法）である。</p>
+    </div>
+    <div class="formula">時給 ＝ β<sub>0</sub> ＋ β<sub>1</sub> × 年齢 ＋ u</div>
+    <div class="prose">
+      <p>β<sub>0</sub>（ベータ・ゼロ）が切片、β<sub>1</sub> が傾き。u は誤差項で、年齢だけでは説明できない部分（学歴、部署、本人の能力など）をまとめたもの。説明される側の時給を<b>被説明変数</b>、説明する側の年齢を<b>説明変数</b>と呼ぶ。説明変数が1つだけの回帰分析を<b>単回帰分析</b>という。</p>
+      <p>Rでは <code>lm()</code>（linear model の略）を使う。<code>~</code>（チルダ）の左に被説明変数、右に説明変数を書く。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki"><textarea rows="4"># 年齢だけで時給を説明するモデル：時給 = β0 + β1 × 年齢 + u
+model_simple <- lm(wage_hourly ~ age, data = misaki)
+
+summary(model_simple)   # 結果の要約を表示する</textarea></div>
+
+    <h3>結果の読み方</h3>
+    <div class="prose"><p><code>Coefficients:</code> の表を見る。</p></div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>表示</th><th>意味</th><th>今回の値</th></tr></thead>
+        <tbody>
+          <tr><td><code>Estimate</code></td><td>推定された係数。<code>(Intercept)</code> の行が切片 β<sub>0</sub>、<code>age</code> の行が傾き β<sub>1</sub></td><td>切片 1294.8、傾き 56.18</td></tr>
+          <tr><td><code>Std. Error</code></td><td>標準誤差。推定値の不確かさ（ぶれの大きさ）</td><td>年齢：4.80</td></tr>
+          <tr><td><code>t value</code></td><td>推定値÷標準誤差。絶対値が大きいほど、ゼロから離れている</td><td>年齢：11.70</td></tr>
+          <tr><td><code>Pr(&gt;|t|)</code></td><td>P値。本当は関係がないのに、このくらい極端な結果がたまたま出る確率</td><td>年齢：&lt;2e-16</td></tr>
+          <tr><td><code>***</code></td><td>P値の小ささの目印。<code>***</code> は0.001未満、<code>*</code> は0.05未満</td><td>年齢：***</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>傾きが約56.2なので、<b>年齢が1歳増えると、時給が約56円増える</b>関係がある。</p>
+      <p>とはいえ「本当は年齢と時給には関係がないのに、たまたま右上がりに見えただけでは？」という疑問もありうる。そこで P値（<code>Pr(&gt;|t|)</code>）が0.05より小さいかを確認するのが一般的である。年齢の行には <code>&lt;2e-16</code> とある。これは 2×10<sup>−16</sup>（小数点のあとに0が15個並んでから2が来る数）より小さいという意味。0.05よりはるかに小さいので、本当は関係がないのにこんなデータが観察されることは非常にまれであり、<b>年齢と時給には関係があると考えてよい</b>と解釈する。</p>
+    </div>
+    <div class="tip"><span class="label">切片の意味</span>切片 1294.8 は「年齢が0歳のときの時給」だが、0歳の社員はいないので、それ自体に意味はない。直線の高さを決めるための値と考えればよい。</div>
+
+    <h3>回帰直線を図に描き入れる</h3>
+    <div class="prose"><p><code>geom_smooth(method = "lm")</code> を加えると、いま計算したのと同じ直線を描いてくれる。</p></div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki theme"><textarea rows="8"># 散布図に回帰直線を重ねる
+ggplot(misaki, aes(x = age, y = wage_hourly)) +
+  geom_point(color = "lightblue", size = 3) +
+  geom_smooth(method = "lm", formula = y ~ x, color = "blue", se = FALSE) +   # 回帰直線
+  labs(title = "年齢と時給の関係（回帰直線を追加）",
+       subtitle = "計算された「傾き」を青線で描いた",
+       x = "年齢", y = "時給（円）")</textarea></div>
+    <div class="quizbox"><span class="label">考えてみよう</span>
+      <ul>
+        <li>青い直線はデータの真ん中を通っているように見える。しかし、直線から大きく外れている人もいる。<b>直線より下にいるのはどんな年齢の人か、上にいるのはどんな年齢の人か</b></li>
+        <li>直線で考えると「新人も部長も、毎年一律に56円ずつ昇給する」ことになる。現実の昇給はそうなっているだろうか</li>
+      </ul>
+      <details class="shots"><summary>考え方の例</summary>
+        <p>20代と60歳の人は直線より下に、30代後半から50代前半の人は直線より上に多い。年齢とともに時給が伸び、やがて伸びが鈍って頭打ちになる<b>山なりの形</b>を、直線ではうまく表せていない。また、現実には時給が高い人ほど昇給額も大きい（金額ではなく<b>比率</b>で増える）ことが多い。この2つの問題に、このあとの「対数をとる」「経験年数の二乗を入れる」で対応していく。</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="log">
+    <h2>4. 時給の対数をとる</h2>
+    <div class="prose">
+      <p>時給2,000円の新人が200円昇給するのと、時給4,000円の課長が400円昇給するのは、金額は違っても、どちらも<b>10%</b>の昇給である。賃金の伸びは、金額よりも比率で考えるほうが自然なことが多い。</p>
+      <p>そこで、被説明変数の時給について<b>対数（自然対数）をとる</b>。対数をとると、回帰の係数を「説明変数が1増えたときに、賃金が<b>何円</b>ではなく<b>何%</b>増えるか」として読めるようになる。</p>
+    </div>
+    <h3>対数の差は、変化率とほぼ同じ</h3>
+    <div class="prose"><p>Rで <code>log()</code> は自然対数を計算する。確かめてみよう。</p></div>
+    <div class="code" data-where="Rのコード"><textarea rows="3">log(2200) - log(2000)   # 2,000円 → 2,200円（200円・10%の昇給）
+log(4400) - log(4000)   # 4,000円 → 4,400円（400円・10%の昇給）
+log(2020) - log(2000)   # 2,000円 → 2,020円（20円・1%の昇給）</textarea></div>
+    <div class="prose"><p>金額が違っても、同じ10%の昇給なら対数の差は同じ（約0.095）になる。変化が小さいときは、対数の差はほぼ変化率そのもの（1%の昇給なら約0.00995）になる。</p></div>
+
+    <h3>対数をとった時給を作り、回帰する</h3>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki"><textarea rows="5"># 時給の自然対数をとった変数 ln_wage を作る
+misaki <- misaki |>
+  mutate(ln_wage = log(wage_hourly))
+
+misaki |> select(id, age, wage_hourly, ln_wage)   # 新しい列が加わったことを確認</textarea></div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln"><textarea rows="3"># 対数をとった時給を被説明変数にする：ln(時給) = β0 + β1 × 年齢 + u
+model_log <- lm(ln_wage ~ age, data = misaki)
+summary(model_log)</textarea></div>
+    <div class="prose">
+      <p>年齢の係数は約0.0165。これを100倍して、<b>年齢が1歳増えると、時給が約1.65%増える</b>と読む（正確には e<sup>0.0165</sup>−1 ≒ 1.66%。係数が小さいときは、100倍した値で十分よい近似になる）。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln theme"><textarea rows="6"># 対数をとった時給での散布図＋回帰直線
+ggplot(misaki, aes(x = age, y = ln_wage)) +
+  geom_point(color = "orange", size = 3) +
+  geom_smooth(method = "lm", formula = y ~ x, color = "red", se = FALSE) +
+  labs(title = "年齢と対数時給の関係", subtitle = "対数をとることで「変化率」を見る",
+       x = "年齢", y = "時給（自然対数）")</textarea></div>
+
+    <h3>当てはまりの良さ：決定係数</h3>
+    <div class="prose">
+      <p>見た目で判断するだけでなく、当てはまりの良さを測る指標がある。<code>summary()</code> の下のほうにある <code>Multiple R-squared</code>（<b>決定係数</b>、R<sup>2</sup> と書くことが多い）を見る。</p>
+      <p>決定係数は、被説明変数のばらつきのうち、モデル（ここでは年齢）で説明できる割合を表し、0から1の値をとる。1に近いほど当てはまりが良い。<code>model_log</code> では約0.546なので、対数時給のばらつきの約55%を年齢で説明できている。残りの約45%は、年齢以外の要因によるものである。</p>
+    </div>
+    <div class="note"><span class="label">決定係数を比べるときの注意</span>
+      <ul>
+        <li><code>model_simple</code>（時給）の決定係数は0.537、<code>model_log</code>（対数時給）は0.546で、ほとんど同じ。被説明変数が違うモデルどうしの決定係数は、厳密には比べられない。対数をとるおもな理由は、当てはまりを良くするためというより、係数を「%」で読めるようにするためと考えよう</li>
+        <li>説明変数を増やすと、決定係数は（役に立たない変数でも）必ず増える。この問題に対応する指標が、次の節で扱う<b>調整済み決定係数</b>（<code>Adjusted R-squared</code>）である</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="tenure">
+    <h2>5. 勤続年数を加える：調整済み決定係数</h2>
+    <div class="prose">
+      <p>データには、年齢以外にも勤続年数・学歴・性別・部署といった情報がある。まずは<b>勤続年数</b>を説明変数に加えて、年齢と勤続年数の2つで対数時給を説明する。説明変数が2つ以上の回帰分析を<b>重回帰分析</b>という。<code>~</code> の右に <code>+</code> でつないで書く。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln"><textarea rows="3"># 年齢と勤続年数の2つで説明する：ln(時給) = β0 + β1 × 年齢 + β2 × 勤続年数 + u
+model_b <- lm(ln_wage ~ age + tenure, data = misaki)
+summary(model_b)</textarea></div>
+    <div class="tablewrap">
+      <table class="vars nums">
+        <thead><tr><th></th><th>年齢だけ（model_log）</th><th>年齢＋勤続年数（model_b）</th></tr></thead>
+        <tbody>
+          <tr><td>年齢の係数</td><td>0.0165 ***</td><td>0.0236 ***</td></tr>
+          <tr><td>勤続年数の係数</td><td>—</td><td>−0.0072（P値 0.076）</td></tr>
+          <tr><td>決定係数（Multiple R-squared）</td><td>0.5462</td><td>0.5583</td></tr>
+          <tr><td>調整済み決定係数（Adjusted R-squared）</td><td>0.5423</td><td>0.5507</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>決定係数は増えた。ただし、勤続年数の係数は<b>マイナス</b>で、P値は0.076と0.05より大きい。「年齢が同じなら、勤続年数が長いほど時給が低い」と読めてしまうが、これを信じてよいだろうか。年齢の係数も、0.0165から0.0236へと大きく変わっている。</p>
+      <p>年齢と勤続年数の関係を見てみよう。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki theme"><textarea rows="6">cor(misaki$age, misaki$tenure)   # 年齢と勤続年数の相関係数
+
+ggplot(misaki, aes(x = age, y = tenure)) +
+  geom_point(color = "darkgreen", size = 3, alpha = 0.6) +
+  labs(title = "年齢と勤続年数の関係", x = "年齢", y = "勤続年数")</textarea></div>
+    <div class="prose">
+      <p>相関係数は約0.94で、多くの点が斜めの1本の線の上に並んでいる。大学を出てすぐ三崎実業に入った人は、勤続年数＝年齢−22 になるからである。その線より下にいるのは、大学院を出てから入社した人や、他の会社で働いてから転職してきた人（中途採用、120人中32人）である。</p>
+      <p>このように<b>年齢と勤続年数はほとんど同じ情報を持っている</b>ので、2つを同時に入れると、Rには時給の上昇がどちらのおかげなのかを見分けにくい。その結果、係数が不安定になり、勤続年数の係数がマイナスになるような、解釈しにくい結果が出やすい。</p>
+    </div>
+
+    <h3>決定係数と調整済み決定係数</h3>
+    <div class="prose"><p>説明変数を増やしたときに、どちらのモデルが良いかを判断する目安が<b>調整済み決定係数</b>（自由度修正済み決定係数）である。2つの違いを、たとえで説明すると次のようになる。</p></div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th></th><th>決定係数（Multiple R-squared）</th><th>調整済み決定係数（Adjusted R-squared）</th></tr></thead>
+        <tbody>
+          <tr><td>性格</td><td>甘い審査員</td><td>コスト意識が高い経営者</td></tr>
+          <tr><td>考え方</td><td>「人数（変数）が増えれば、成果（説明力）は少しでも上がるからOK！」</td><td>「人を1人雇う（変数を増やす）にはコストがかかる。コスト以上の働きをしないなら、評価を下げる」</td></tr>
+          <tr><td>結果</td><td>役に立たない変数を入れても、数値は必ず上がる</td><td>役に立たない変数や、重複した情報を加えると、ペナルティとして数値が下がる</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>今回は調整済み決定係数も0.5423から0.5507へとわずかに上がったので、「経営者」も勤続年数を加えることを認めた。ただし、上で見たように勤続年数の係数は解釈しにくい。調整済み決定係数だけでなく、<b>係数の符号や大きさが経済学的に納得できるか</b>もあわせて判断することが大切である。</p>
+      <p>実は、年齢よりも賃金をうまく説明できる考え方がある。それが次のミンサー型賃金関数である。</p>
+    </div>
+  </section>
+
+  <div class="part"><span class="partno">PART 2</span><span class="parttitle">ミンサー型賃金関数</span><span class="partnote">「年齢」を「教育年数」と「経験年数」に分けて考える。</span></div>
+
+  <!-- 6 -->
+  <section id="mincer">
+    <h2>6. ミンサー型賃金関数を推定する</h2>
+    <div class="prose">
+      <p>ジェイコブ・ミンサー（Jacob Mincer）が人的資本理論にもとづいて提唱した、賃金を説明するモデルを<b>ミンサー型賃金関数</b>という。基礎的な形は次のとおり。</p>
+    </div>
+    <div class="formula">ln(時給) ＝ β<sub>0</sub> ＋ β<sub>1</sub> × 教育年数 ＋ β<sub>2</sub> × 経験年数 ＋ β<sub>3</sub> × 経験年数<sup>2</sup> ＋ u</div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>項</th><th>考え方</th><th>予想される符号</th></tr></thead>
+        <tbody>
+          <tr><td>教育年数</td><td>学校教育で身につけた知識や技能（人的資本）が、賃金を高める。β<sub>1</sub> は「教育の収益率」（教育を1年長く受けると、賃金が何%高いか）</td><td>プラス</td></tr>
+          <tr><td>経験年数</td><td>働きながら技能を身につける（OJTなど）ので、経験とともに賃金が上がる</td><td>プラス</td></tr>
+          <tr><td>経験年数の二乗</td><td>技能への投資は若いうちほど盛んで、年をとるにつれて減っていく。そのため、経験による賃金の伸びは次第に鈍くなる（山なりの形）</td><td>マイナス</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>このモデルは、世界各国の幅広い時点の賃金データをよく説明することが知られている。特に、いまの会社での勤続年数を加えた<b>拡張型ミンサー型賃金関数</b>は、日本のデータでも当てはまりが良いとされる（参考：<a href="https://www.rieti.go.jp/jp/publications/dp/11j026.pdf" target="_blank" rel="noopener">RIETI ディスカッション・ペーパー 11-J-026</a>）。</p>
+      <p>「年齢」だけのモデルと何が違うのか。同じ40歳でも、大学院を出て14年働いてきた人と、高校を出て22年働いてきた人がいる。ミンサー型賃金関数は、年齢を<b>学校で過ごした年数</b>と<b>働いてきた年数</b>に分けて、それぞれが賃金に与える影響を別々に測る。</p>
+    </div>
+
+    <h3>学歴から教育年数を作る</h3>
+    <div class="prose">
+      <p>多くのデータには、教育年数ではなく学歴（最終学歴）の情報しかない。そこで、学歴を教育年数に置き換える。三崎実業のデータには <code>educ_years</code> がもともと入っているが、ここでは練習として、<code>educ_level</code> から自分で作ってみる。条件によって値を変えるときは <code>case_when()</code> を使う。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln"><textarea rows="12"># 学歴（educ_level）から教育年数（educ）を作る
+misaki <- misaki |>
+  mutate(educ = case_when(
+    educ_level == "高校"             ~ 12,   # 「条件 ~ 値」の形で書く
+    educ_level == "短大・高専・専門" ~ 14,
+    educ_level == "大学"             ~ 16,
+    educ_level == "大学院"           ~ 18
+  ))
+
+# 学歴ごとに、作った educ と元の educ_years を並べて人数を数える
+misaki |> count(educ_level, educ, educ_years)</textarea></div>
+    <div class="note"><span class="label">学歴をそのまま使う方法もある</span>本来、学歴は「大学院卒かどうか」「大学卒かどうか」といった<b>ダミー変数</b>（当てはまれば1、そうでなければ0の変数）として扱うほうが適切である。大学の4年目が高校の1年目と同じだけ賃金を高めるとは限らないからである。ここではミンサー型賃金関数の考え方を理解するために、学歴を教育年数という数値に直している。ダミー変数は次回扱う。</div>
+
+    <h3>経験年数と、その二乗を作る</h3>
+    <div class="prose">
+      <p>実際に働いてきた年数が分からないデータも多い。そこで「学校を出てから今までの年数」を経験年数とみなす。これを<b>潜在経験年数</b>という。小学校に入るのが6歳なので、学校を出る年齢は「教育年数＋6」歳（大学なら16＋6＝22歳）。よって次のように計算できる。</p>
+    </div>
+    <div class="formula">潜在経験年数 ＝ 年齢 − 教育年数 − 6</div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer_educ"><textarea rows="9"># 潜在経験年数（exper）と、その二乗（exper2）を作る
+misaki <- misaki |>
+  mutate(
+    exper  = age - educ - 6,   # 年齢 − 教育年数 − 6（学校を出てからの年数）
+    exper2 = exper^2           # ^2 は二乗
+  )
+
+misaki |> select(id, age, educ_level, educ, exper, exper2, potential_exp)
+all(misaki$exper == misaki$potential_exp)   # データにある潜在経験年数と一致するか確認</textarea></div>
+    <div class="tip"><span class="label">変数名について</span>経験年数（experience）を <code>exp</code> と名付けたくなるが、Rには指数関数の <code>exp()</code> がすでにあるので、紛らわしさを避けて <code>exper</code> としている。</div>
+
+    <h3>ミンサー型賃金関数を推定する</h3>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer"><textarea rows="3"># ミンサー型賃金関数：ln(時給) = β0 + β1 × 教育年数 + β2 × 経験年数 + β3 × 経験年数^2 + u
+model_mincer <- lm(ln_wage ~ educ + exper + exper2, data = misaki)
+summary(model_mincer)</textarea></div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>変数</th><th>係数（Estimate）</th><th>P値</th><th>解釈</th></tr></thead>
+        <tbody>
+          <tr><td>教育年数（<code>educ</code>）</td><td>＋0.0438</td><td>*** （&lt;0.001）</td><td>教育年数が1年長いと、時給が約4.4%高い。予想どおりプラス</td></tr>
+          <tr><td>経験年数（<code>exper</code>）</td><td>＋0.0404</td><td>*** （&lt;0.001）</td><td>働き始めのころは、経験が1年増えると時給が約4%上がる。予想どおりプラス</td></tr>
+          <tr><td>経験年数の二乗（<code>exper2</code>）</td><td>−0.000626</td><td>*** （&lt;0.001）</td><td>経験による賃金の伸びは、経験を積むほど鈍くなる（逓減する）。予想どおりマイナス</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>3つの係数はすべて予想どおりの符号で、P値も非常に小さい。調整済み決定係数は<b>0.6845</b>で、年齢だけのモデル（0.5423）や年齢＋勤続年数のモデル（0.5507）を大きく上回る。<b>ミンサー型賃金関数は、高い説明力を持ちつつ、賃金の決まり方を経済学的に説明できるモデル</b>になっている。</p>
+    </div>
+    <div class="note"><span class="label">注意</span>より正確に賃金を説明したいなら、同じ大卒でも大学や学部の違い、職種、企業規模なども考慮する必要がある。しかし、まずは教育年数と経験年数に注目するのが標準的なやり方である。</div>
+  </section>
+
+  <!-- 7 -->
+  <section id="profile">
+    <h2>7. 推定結果を読み解く：賃金カーブ</h2>
+    <h3>経験年数が1年増えると、時給は何%上がるか</h3>
+    <div class="prose">
+      <p>経験年数の二乗が入っているので、経験年数が1年増えたときの効果は、いまの経験年数によって変わる。対数時給の増え方は「β<sub>2</sub> ＋ 2 × β<sub>3</sub> × 経験年数」で計算できる（経験年数で微分したもの）。経験0年・10年・20年・30年の人について計算してみよう。<code>coef()</code> で、推定した係数を取り出せる。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer model_mincer"><textarea rows="11">b <- coef(model_mincer)   # 推定した係数を取り出す
+b
+
+# 経験年数が1年増えたときに、時給が何%上がるか
+exper_now <- c(0, 10, 20, 30)
+data.frame(
+  経験年数 = exper_now,
+  上昇率_パーセント = round(100 * (b["exper"] + 2 * b["exper2"] * exper_now), 2)
+)
+
+unname(-b["exper"] / (2 * b["exper2"]))   # 時給が最も高くなる経験年数（山の頂上）</textarea></div>
+    <div class="prose">
+      <p>働き始めは1年で約4.0%上がるが、10年目には約2.8%、20年目には約1.5%、30年目には約0.3%と、伸びは次第に小さくなる。経験年数が約32年のところで、時給は頭打ちになる。「3.」で見た<b>山なりの形</b>を、経験年数の二乗の項がとらえている。</p>
+    </div>
+
+    <h3>推定した賃金カーブを描く</h3>
+    <div class="prose">
+      <p>推定したモデルを使って、大学卒（教育年数16年）と大学院卒（18年）の人が、経験年数0〜38年でどんな対数時給になるかを予測し、実際のデータに重ねて描く。予測には <code>predict()</code> を使う。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer model_mincer theme" data-plot="760x500"><textarea rows="14"># 予測したい人のデータを作る（教育年数2通り × 経験年数0〜38年）
+pred <- expand_grid(educ = c(16, 18), exper = 0:38) |>
+  mutate(exper2 = exper^2)
+
+# 推定したモデルで、対数時給を予測する
+pred$ln_wage_hat <- predict(model_mincer, newdata = pred)
+
+ggplot() +
+  geom_point(data = filter(misaki, educ >= 16),
+             aes(x = exper, y = ln_wage, color = factor(educ)), size = 2.5, alpha = 0.5) +
+  geom_line(data = pred, aes(x = exper, y = ln_wage_hat, color = factor(educ)), linewidth = 1.2) +
+  labs(title = "ミンサー型賃金関数で推定した賃金カーブ",
+       x = "潜在経験年数", y = "時給（自然対数）", color = "教育年数")</textarea></div>
+    <div class="quizbox"><span class="label">考えてみよう</span>
+      <ul>
+        <li>2本の曲線の間隔は、経験年数によらず同じになっている。なぜか（モデルの式から考えよう）。間隔は対数で約0.088。これは時給が約何%違うことを意味するか</li>
+        <li>大学院の2年間、働かずに学費を払って学ぶことは、経済的に得だろうか。2年分の経験と賃金を失うことも考えよう</li>
+      </ul>
+    </div>
+
+    <h3>拡張型ミンサー型賃金関数：勤続年数を加える</h3>
+    <div class="prose">
+      <p>同じ経験年数でも、ずっと三崎実業で働いてきた人と、他の会社から転職してきた人がいる。会社に特有の技能（企業特殊的人的資本）が賃金を高めるなら、勤続年数にもプラスの効果があるはずである。勤続年数を加えて確かめてみよう。</p>
+    </div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer"><textarea rows="3"># 拡張型：勤続年数（tenure）も加える
+model_ext <- lm(ln_wage ~ educ + exper + exper2 + tenure, data = misaki)
+summary(model_ext)</textarea></div>
+    <div class="prose"><p>4つのモデルの調整済み決定係数を並べて比べる。<code>summary(モデル)$adj.r.squared</code> で、調整済み決定係数だけを取り出せる。</p></div>
+    <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer model_log model_b model_mincer model_ext"><textarea rows="7"># 4つのモデルの調整済み決定係数を比べる
+c(
+  年齢だけ           = summary(model_log)$adj.r.squared,
+  年齢と勤続年数     = summary(model_b)$adj.r.squared,
+  ミンサー型         = summary(model_mincer)$adj.r.squared,
+  ミンサー型と勤続年数 = summary(model_ext)$adj.r.squared
+) |> round(4)</textarea></div>
+    <div class="prose">
+      <p>勤続年数の係数はほぼ0（0.0002）で、P値は0.95と、まったく有意でない。決定係数は0.69245から0.69246へとほんのわずかに増えたが、調整済み決定係数は0.6845から<b>0.6818へと下がった</b>。「コスト意識が高い経営者」の判定は、こうなる。</p>
+    </div>
+    <div class="warnbox"><span class="label">審査員（調整済み決定係数）の判定</span>「勤続年数を加えたね？ でも、その情報は教育年数と経験年数を見ればほとんど分かる。モデルを複雑にした割に、説明力はほとんど上がっていない。だから、ペナルティとしてスコアを下げるよ（0.6845 → 0.6818）」</div>
+    <div class="prose">
+      <p>変数はたくさん入れれば良いというわけではない。似た意味を持つ変数を両方入れると、分析の効率が悪くなる。三崎実業のデータについては、<b>勤続年数を加えない基本形のミンサー型賃金関数のほうが、無駄がなく当てはまりの良いモデル</b>だと言える。</p>
+      <p>ただし、三崎実業では中途採用の人が約4分の1にとどまり、勤続年数と経験年数の相関係数が約0.95と非常に高いことにも注意しよう。転職する人が多い会社や、多くの会社の社員を含むデータでは、勤続年数の効果を経験年数の効果と区別して測りやすくなる。</p>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section id="task">
+    <h2>8. 課題：学歴別の賃金カーブを描く</h2>
+    <div class="quizbox"><span class="label">課題</span>学歴を「高校・短大等」「大学」「大学院」の<b>3つのグループ</b>に分けて、経験年数（横軸）と対数時給（縦軸）の関係を、グループごとに色を変えた散布図と、山なりの曲線（経験年数の二次式）で描いてみよう。どのようなコードを書けばよいか、<b>生成AIに相談しながら</b>作業してみよう。
+      <ul>
+        <li>ヒント1：3つのグループを表す変数は、<code>mutate()</code> と <code>case_when()</code> で作れる</li>
+        <li>ヒント2：曲線は <code>geom_smooth(method = "lm", formula = y ~ x + I(x^2), se = FALSE)</code> で描ける（<code>I(x^2)</code> は「x の二乗」の意味）</li>
+        <li>描けたら、グループの間で曲線の高さや形がどう違うかを説明してみよう</li>
+      </ul>
+      <details class="shots"><summary>答えの例</summary>
+        <div class="code" data-where="Rのコード" data-needs="tidyverse" data-pre="misaki ln mincer theme" data-plot="760x500"><textarea rows="16"># 学歴を3つのグループに分ける
+misaki <- misaki |>
+  mutate(educ_group = case_when(
+    educ <= 14 ~ "高校・短大等",
+    educ == 16 ~ "大学",
+    educ == 18 ~ "大学院"
+  ),
+  educ_group = factor(educ_group, levels = c("高校・短大等", "大学", "大学院")))   # 凡例の並び順を決める
+
+# グループごとに色を変えた散布図と、経験年数の二次式の曲線
+ggplot(misaki, aes(x = exper, y = ln_wage, color = educ_group)) +
+  geom_point(size = 2.5, alpha = 0.6) +
+  geom_smooth(method = "lm", formula = y ~ x + I(x^2), se = FALSE) +
+  labs(title = "学歴別に見た経験年数と対数時給",
+       x = "潜在経験年数", y = "時給（自然対数）", color = "学歴")</textarea></div>
+        <p>「高校・短大等」は6人しかいないので、曲線の形はあまり信頼できない（人数が少ないと、たまたまの影響を受けやすい）。人数を確かめるには <code>count(misaki, educ_group)</code> を実行する。</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section id="jpsed">
+    <h2>9. 全国就業実態パネル調査で何が調べられるか</h2>
+    <div class="prose">
+      <p>三崎実業のデータは1つの会社の120人分だけだった。日本全体の働き方や賃金を調べるには、大規模な調査データが必要になる。その1つが、リクルートワークス研究所の<b>全国就業実態パネル調査</b>（JPSED）である。同じ人を毎年追いかけて調査している（パネルデータ）。</p>
+    </div>
+    <div class="quizbox"><span class="label">やってみよう</span>
+      <ul>
+        <li>最新の2026年の調査設計を開いてみよう：<a href="https://www.works-i.com/surveys/item/jpsed_sekkei2026.pdf" target="_blank" rel="noopener">全国就業実態パネル調査 2026 調査設計（PDF）</a></li>
+        <li>この調査に、<b>賃金</b>、<b>教育年数（学歴）</b>、<b>経験年数</b>を作るための情報が含まれているかを確認しよう</li>
+        <li>このデータでミンサー型賃金関数を推定すると、どのようなことが調べられそうか考えてみよう（例：男女や雇用形態、転職経験による違い）</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section id="summary">
+    <h2>10. まとめと次回予告</h2>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>やりたいこと</th><th>Rのコード</th></tr></thead>
+        <tbody>
+          <tr><td>回帰分析をする</td><td><code>lm(被説明変数 ~ 説明変数1 + 説明変数2, data = データ)</code></td></tr>
+          <tr><td>結果の要約を見る</td><td><code>summary(モデル)</code></td></tr>
+          <tr><td>係数・調整済み決定係数を取り出す</td><td><code>coef(モデル)</code>　<code>summary(モデル)$adj.r.squared</code></td></tr>
+          <tr><td>予測値を計算する</td><td><code>predict(モデル, newdata = データ)</code></td></tr>
+          <tr><td>回帰直線・曲線を描く</td><td><code>geom_smooth(method = "lm", formula = y ~ x)</code>（二次式は <code>y ~ x + I(x^2)</code>）</td></tr>
+          <tr><td>対数・二乗の変数を作る</td><td><code>mutate(ln_wage = log(wage_hourly), exper2 = exper^2)</code></td></tr>
+          <tr><td>条件によって値を変える</td><td><code>case_when(条件1 ~ 値1, 条件2 ~ 値2)</code></td></tr>
+          <tr><td>相関係数</td><td><code>cor(x, y)</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table class="vars">
+        <thead><tr><th>今日分かったこと</th></tr></thead>
+        <tbody>
+          <tr><td>年齢が1歳増えると、時給は約56円（約1.65%）増える。ただし、賃金の伸びは山なりで、直線ではうまく表せない</td></tr>
+          <tr><td>時給の対数をとると、係数を「%」で読める</td></tr>
+          <tr><td>説明変数を増やすと決定係数は必ず増える。モデルを比べるときは調整済み決定係数と、係数が経済学的に納得できるかを見る</td></tr>
+          <tr><td>ミンサー型賃金関数を推定すると、教育年数1年で約4.4%、働き始めの経験1年で約4%時給が高く、経験による伸びは次第に鈍くなる</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>次回は<b>男女間の賃金差異</b>を扱う。三崎実業のデータで、<b>同じ教育年数・経験年数でも、男女で時給に差があるか</b>を、ダミー変数を使った回帰分析で調べる。講義のあと、今日のコードを「コピー」してRStudioに貼り付け、同じ作業をやってみること。そのRスクリプトは次回も使うので保存しておく。</p>
+    </div>
+  </section>
+
+  <footer>
+    作成：安藤至大（日本大学経済学部）。三崎実業株式会社は架空の会社で、データも架空のものです。ブラウザでの実行には <a href="https://docs.r-wasm.org/webr/" target="_blank" rel="noopener">webR</a> を使っています（初回のみR本体とパッケージを読み込みます。入力したコードや結果はこのブラウザの中だけで処理され、外部には送信されません）。
+  </footer>
+</main>
+
+
+<script type="module">
+const WEBR_URL = 'https://webr.r-wasm.org/v0.6.0/webr.mjs';
+
+/* ---------- 状態表示 ---------- */
+const statusEl = document.getElementById('rstatus');
+const statusText = document.getElementById('rstatus-text');
+const btnStart = document.getElementById('btn-start');
+const btnRestart = document.getElementById('btn-restart');
+function setStatus(phase, text) {
+  statusEl.dataset.phase = phase;
+  statusText.textContent = text;
+  btnStart.hidden = phase !== 'idle' && phase !== 'failed';
+  btnRestart.hidden = phase === 'idle' || phase === 'starting';
+}
+
+/* ---------- R 側の準備用コード ---------- */
+const R_SETUP = String.raw`
+local({
+  e <- new.env()
+  e$View <- function(x, title) {
+    if (missing(title)) title <- deparse(substitute(x))[1]
+    assign(".lec_view", list(x = x, title = title), envir = globalenv())
+    invisible(NULL)
+  }
+  e$lec_help <- function(topic) {
+    pk <- sub("^package:", "", grep("^package:", find(topic), value = TRUE))
+    files <- character(0)
+    for (p in pk) {
+      files <- as.character(do.call(utils::help, list(topic, package = p)))
+      if (length(files)) break
+    }
+    if (!length(files)) files <- as.character(do.call(utils::help, list(topic)))
+    if (!length(files)) {
+      cat("「", topic, "」のヘルプが見つかりませんでした。綴りと、library() でパッケージを読み込んだかを確認してください。\n", sep = "")
+      return(invisible(NULL))
+    }
+    cat("\003（ブラウザ版ではここに表示します。RStudioでは右下の Help タブに表示されます）\n")
+    tools::Rd2txt(utils:::.getHelpFile(files[1]), options = list(underline_titles = FALSE))
+    invisible(NULL)
+  }
+  e$"?" <- function(e1, e2) {
+    topic <- if (missing(e2)) deparse(substitute(e1)) else deparse(substitute(e2))
+    e$lec_help(gsub("^[\"'\x60]|[\"'\x60]$", "", topic))
+  }
+  e$help <- function(topic, ...) {
+    if (missing(topic)) { cat("help(調べたい名前) のように使います\n"); return(invisible(NULL)) }
+    topic <- deparse(substitute(topic))
+    e$lec_help(gsub("^[\"'\x60]|[\"'\x60]$", "", topic))
+  }
+  # showtext（日本語フォント）はブラウザ版では不要：ブラウザのフォントでそのまま日本語が表示される
+  e$library <- function(package, ..., character.only = FALSE) {
+    if (missing(package)) return(base::library())
+    p <- if (character.only) package else as.character(substitute(package))
+    if (p %in% c("showtext", "sysfonts")) {
+      cat("\003（ブラウザ版）", p, " はブラウザ版では使わないので、読み込みを省略しました。日本語はそのまま表示されます\n", sep = "")
+      return(invisible(NULL))
+    }
+    base::library(p, character.only = TRUE, ...)
+  }
+  e$font_add_google <- function(...) {
+    cat("\003（ブラウザ版）フォントの取り込みは省略しました。RStudioではここでGoogle Fontsからフォントを取り込みます\n")
+    invisible(NULL)
+  }
+  e$showtext_auto <- function(...) invisible(NULL)
+  e$showtext_opts <- function(...) invisible(NULL)
+  e$install.packages <- function(pkgs, ...) {
+    need <- pkgs[!nzchar(vapply(pkgs, function(p) system.file(package = p), ""))]
+    need <- setdiff(need, c("showtext", "sysfonts"))
+    if (length(need)) webr::install(need, quiet = TRUE)
+    cat("\003（ブラウザ版）", paste(pkgs, collapse = ", "), " を使える状態にしました。RStudioでは、ここでダウンロードとインストールが行われます\n", sep = "")
+    invisible(NULL)
+  }
+  e$lec_run <- function(code) {
+    exprs <- tryCatch(parse(text = code, keep.source = TRUE), error = function(err) err)
+    if (inherits(exprs, "error")) {
+      cat("Error: ", conditionMessage(exprs), "\n", sep = "", file = stderr())
+      return(invisible(NULL))
+    }
+    srcs <- attr(exprs, "srcref")
+    lines <- strsplit(code, "\n", fixed = TRUE)[[1]]
+    prev <- 0L
+    for (i in seq_along(exprs)) {
+      if (!is.null(srcs)) {
+        f <- srcs[[i]][1]; last <- srcs[[i]][3]
+        if (f > prev) {
+          pre <- if (f > prev + 1L) lines[(prev + 1L):(f - 1L)] else character(0)
+          pre <- pre[nzchar(trimws(pre))]
+          if (length(pre)) cat(paste0("\001> ", pre), sep = "\n")
+          src <- lines[f:last]
+          cat(paste0("\001", c("> ", rep("+ ", length(src) - 1)), src), sep = "\n")
+        }
+        prev <- max(prev, last)
+      } else {
+        src <- deparse(exprs[[i]])
+        cat(paste0("\001", c("> ", rep("+ ", length(src) - 1)), src), sep = "\n")
+      }
+      ok <- tryCatch({
+        r <- withVisible(eval(exprs[[i]], globalenv()))
+        if (r$visible) print(r$value)
+        TRUE
+      }, error = function(err) {
+        cl <- conditionCall(err)
+        head <- if (is.null(cl)) "Error: " else paste0("Error in ", deparse(cl, nlines = 1), " : ")
+        cat(head, conditionMessage(err), "\n", sep = "", file = stderr())
+        FALSE
+      })
+      if (!ok) break
+    }
+    invisible(NULL)
+  }
+  e$lec_run_svg <- function(code, width, height) {
+    s <- svglite::svgstring(width = width, height = height, pointsize = 12, standalone = TRUE)
+    id <- grDevices::dev.cur()
+    on.exit(if (id %in% grDevices::dev.list()) grDevices::dev.off(id))
+    e$lec_run(code)
+    if (id %in% grDevices::dev.list()) grDevices::dev.off(id)
+    on.exit()
+    out <- s()
+    out[nzchar(out)]
+  }
+  e$lec_view_tsv <- function() {
+    if (!exists(".lec_view", envir = globalenv(), inherits = FALSE)) return("")
+    v <- get(".lec_view", envir = globalenv())
+    rm(".lec_view", envir = globalenv())
+    d <- as.data.frame(v$x)
+    n <- nrow(d)
+    d <- utils::head(d, 1000)
+    m <- as.matrix(format(d))
+    m[] <- gsub("[\t\n]", " ", trimws(m))
+    paste(c(paste(v$title, n, ncol(d), sep = "\t"),
+            paste(c("", names(d)), collapse = "\t"),
+            paste(seq_len(nrow(m)), apply(m, 1, paste, collapse = "\t"), sep = "\t")),
+          collapse = "\n")
+  }
+  attach(e, name = "lecture_tools", warn.conflicts = FALSE)
+})
+options(width = 80, warn = 1)
+`;
+
+/* ---------- webR の起動と実行 ---------- */
+const DATA_FILE = 'misaki_employees.csv';
+const DATA_URL = 'https://munetomoando.github.io/labor24/' + DATA_FILE;
+async function fetchData() {
+  for (const u of [DATA_FILE, DATA_URL]) {
+    try {
+      const r = await fetch(u, { cache: 'no-cache' });
+      if (r.ok) return new Uint8Array(await r.arrayBuffer());
+    } catch (_) {}
+  }
+  return null;
+}
+
+let webR = null, starting = null, ChannelType = null, WebRClass = null;
+// 図の取り込み方。canvas 方式が使えない・失敗した場合は svglite（SVG）方式に切り替える
+let graphicsMode = (typeof OffscreenCanvas === 'undefined') ? 'svg' : 'canvas';
+const installed = new Set();
+let queue = Promise.resolve();
+function serial(fn) { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; }
+
+async function startR() {
+  if (webR) return webR;
+  if (starting) return starting;
+  setStatus('starting', 'ブラウザ版R：起動中…（初回は数十秒かかります）');
+  starting = (async () => {
+    if (!WebRClass) {
+      const m = await import(WEBR_URL);
+      WebRClass = m.WebR; ChannelType = m.ChannelType;
+    }
+    const w = new WebRClass({ channelType: ChannelType.PostMessage, interactive: false });
+    await w.init();
+    await w.evalRVoid(R_SETUP);
+    // 三崎実業のデータを、ブラウザ版Rの作業ディレクトリに置いておく（RStudioで作業ディレクトリに置いたのと同じ状態にする）
+    const csv = await fetchData();
+    if (csv) await w.FS.writeFile('/home/web_user/' + DATA_FILE, csv);
+    webR = w;
+    setStatus('ready', 'ブラウザ版R：準備完了');
+    return w;
+  })();
+  starting.catch((e) => {
+    starting = null;
+    setStatus('failed', 'ブラウザ版R：起動できませんでした（' + (e?.message ?? e) + '）');
+  });
+  return starting;
+}
+
+async function restartR() {
+  try { webR?.close(); } catch (_) {}
+  webR = null; starting = null; installed.clear(); queue = Promise.resolve();
+  await startR();
+}
+
+function detectPackages(code) {
+  const pk = new Set();
+  const lib = /\b(?:library|require)\(\s*["']?([A-Za-z][A-Za-z0-9.]*)["']?/g;
+  let m; while ((m = lib.exec(code))) pk.add(m[1]);
+  const ins = /install\.packages\(([^)]*)\)/g;
+  while ((m = ins.exec(code))) for (const q of m[1].matchAll(/["']([A-Za-z][A-Za-z0-9.]*)["']/g)) pk.add(q[1]);
+  ['showtext', 'sysfonts'].forEach((p) => pk.delete(p));   // ブラウザ版では使わない
+  return [...pk];
+}
+
+async function ensurePackages(w, pkgs) {
+  const todo = [];
+  for (const p of pkgs) {
+    if (installed.has(p)) continue;
+    const has = await w.evalRString(`nzchar(system.file(package = "${p}")) |> as.character()`);
+    if (has === 'TRUE') installed.add(p); else todo.push(p);
+  }
+  if (!todo.length) return;
+  setStatus('busy', `ブラウザ版R：パッケージを読み込み中（${todo.join(', ')}）…`);
+  await w.installPackages(todo, { quiet: true, mount: true });
+  todo.forEach((p) => installed.add(p));
+}
+
+async function condText(o) {
+  try { const msg = await o.data.get('message'); return (await msg.toArray()).join(''); }
+  catch (_) { return String(o.data); }
+}
+
+// ブロックの前提（先に実行していなくても、ブラウザ版では自動で用意する）
+// need：TRUE のとき前提が満たされていない、code：そのとき実行するコード、label：利用者に見せる説明
+const MINCER_EDUC = 'dplyr::case_when(educ_level == "高校" ~ 12, educ_level == "短大・高専・専門" ~ 14, educ_level == "大学" ~ 16, educ_level == "大学院" ~ 18)';
+const PRE = {
+  misaki: {
+    need: '!exists("misaki", envir = globalenv(), inherits = FALSE)',
+    code: 'misaki <- readr::read_csv("misaki_employees.csv", show_col_types = FALSE)',
+    label: 'misaki <- read_csv("misaki_employees.csv")',
+  },
+  ln: {
+    need: '!"ln_wage" %in% names(misaki)',
+    code: 'misaki <- dplyr::mutate(misaki, ln_wage = log(wage_hourly))',
+    label: '「4.」の ln_wage を作るコード',
+  },
+  mincer_educ: {
+    need: '!"educ" %in% names(misaki)',
+    code: 'misaki <- dplyr::mutate(misaki, educ = ' + MINCER_EDUC + ')',
+    label: '「6.」の教育年数 educ を作るコード',
+  },
+  mincer: {
+    need: '!all(c("educ", "exper", "exper2") %in% names(misaki))',
+    code: 'misaki <- dplyr::mutate(misaki, educ = ' + MINCER_EDUC + ', exper = age - educ - 6, exper2 = exper^2)',
+    label: '「6.」の教育年数 educ・経験年数 exper・exper2 を作るコード',
+  },
+  model_log: {
+    need: '!exists("model_log", envir = globalenv(), inherits = FALSE)',
+    code: 'model_log <- lm(ln_wage ~ age, data = misaki)',
+    label: 'model_log <- lm(ln_wage ~ age, data = misaki)',
+  },
+  model_b: {
+    need: '!exists("model_b", envir = globalenv(), inherits = FALSE)',
+    code: 'model_b <- lm(ln_wage ~ age + tenure, data = misaki)',
+    label: 'model_b <- lm(ln_wage ~ age + tenure, data = misaki)',
+  },
+  model_mincer: {
+    need: '!exists("model_mincer", envir = globalenv(), inherits = FALSE)',
+    code: 'model_mincer <- lm(ln_wage ~ educ + exper + exper2, data = misaki)',
+    label: 'model_mincer <- lm(ln_wage ~ educ + exper + exper2, data = misaki)',
+  },
+  model_ext: {
+    need: '!exists("model_ext", envir = globalenv(), inherits = FALSE)',
+    code: 'model_ext <- lm(ln_wage ~ educ + exper + exper2 + tenure, data = misaki)',
+    label: 'model_ext <- lm(ln_wage ~ educ + exper + exper2 + tenure, data = misaki)',
+  },
+  theme: {
+    need: 'local({ t <- ggplot2::theme_get(); identical(t$text$family, "") && identical(t$text$size, 11) })',
+    code: 'ggplot2::theme_set(ggplot2::theme_minimal(base_size = 13, base_family = "notosansjp"))',
+    label: 'theme_set(theme_minimal(base_size = 13, base_family = "notosansjp"))',
+  },
+};
+
+function runCode(code, needs, plot, pre = []) {
+  return serial(async () => {
+    const w = await startR();
+    const notes = [];
+    try {
+      await ensurePackages(w, [...new Set([...needs, ...detectPackages(code)])]);
+      // このブロックの前提（データ・変数・図のテーマ）が未実行なら、先に用意しておく
+      for (const v of pre) {
+        const p = PRE[v]; if (!p) continue;
+        const need = await w.evalRString(`isTRUE(${p.need}) |> as.character()`);
+        if (need === 'TRUE') {
+          await w.evalRVoid(p.code);
+          notes.push(`（前提として ${p.label} を実行しました）`);
+        }
+      }
+      for (const p of needs) {
+        const att = await w.evalRString(`("package:${p}" %in% search()) |> as.character()`);
+        if (att !== 'TRUE' && !new RegExp(`library\\(\\s*["']?${p.replace('.', '\\.')}`).test(code)) {
+          await w.evalRVoid(`suppressPackageStartupMessages(library("${p}", character.only = TRUE))`);
+          notes.push(`（前提として library(${p}) を実行しました）`);
+        }
+      }
+    } catch (e) {
+      return { lines: [{ type: 'error', text: 'パッケージを読み込めませんでした：' + (e?.message ?? e) }], images: [], svgs: [], view: '', notes, fatal: true };
+    }
+    setStatus('busy', 'ブラウザ版R：実行中…');
+    await w.objs.globalEnv.bind('.lec_code', code);
+    const shelter = await new w.Shelter();
+    const opts = { withAutoprint: false, captureStreams: true, captureConditions: true };
+    try {
+      let cap = null, images = [], svgs = [];
+      if (graphicsMode === 'canvas') {
+        try {
+          cap = await shelter.captureR('lec_run(.lec_code)', {
+            ...opts, captureGraphics: { width: plot[0], height: plot[1], pointsize: 14, bg: 'white' },
+          });
+          images = cap.images;
+        } catch (e) {
+          console.warn('canvas 方式で失敗したため SVG 方式に切り替えます', e);
+          graphicsMode = 'svg';
+          cap = null;
+        }
+      }
+      if (!cap) {
+        try {
+          await ensurePackages(w, ['svglite']);
+          setStatus('busy', 'ブラウザ版R：実行中…');
+          cap = await shelter.captureR(`lec_run_svg(.lec_code, ${plot[0] / 96}, ${plot[1] / 96})`, { ...opts, captureGraphics: false });
+          svgs = await cap.result.toArray();
+        } catch (e) {
+          return { lines: [{ type: 'error', text: 'このブラウザではRを実行できませんでした（' + (e?.name ? e.name + ': ' : '') + (e?.message ?? e) + '）' }],
+                   images: [], svgs: [], view: '', notes, fatal: true };
+        }
+      }
+      const lines = [];
+      for (const o of cap.output) {
+        if (o.type === 'stdout' || o.type === 'stderr') lines.push({ type: o.type, text: String(o.data) });
+        else lines.push({ type: o.type, text: (await condText(o)).replace(/\n$/, '') });
+      }
+      const view = await w.evalRString('lec_view_tsv()');
+      return { lines, images, svgs, view, notes };
+    } catch (e) {
+      return { lines: [{ type: 'error', text: String(e?.message ?? e) }], images: [], svgs: [], view: '', notes, fatal: true };
+    } finally {
+      await shelter.purge();
+      await w.evalRVoid('rm(list = intersect(".lec_code", ls(globalenv(), all.names = TRUE)), envir = globalenv())').catch(() => {});
+      setStatus('ready', 'ブラウザ版R：準備完了');
+    }
+  });
+}
+
+/* ---------- エラーの手がかり ---------- */
+function hintFor(t) {
+  let m;
+  if ((m = /could not find function ["“]([^"”]+)["”]/.exec(t))) {
+    let s = `関数「${m[1]}」が見つかりません。綴り（大文字・小文字も区別されます）を確認し、その関数を含むパッケージを library() で読み込んだか確認しましょう。`;
+    if (/^(ggplot|%>%|read_csv|mutate|summarise|group_by|filter|pivot_longer|glimpse|aes|case_when|expand_grid|count|select)$/.test(m[1])) s += ' この関数は tidyverse に入っています。library(tidyverse) を先に実行しましょう。';
+    return s;
+  }
+  if ((m = /object ['‘]([^'’]+)['’] not found/.exec(t))) {
+    let s = `「${m[1]}」という名前のデータや変数が見つかりません。綴りを確認し、それを作る行を先に実行したか確認しましょう。`;
+    if (m[1] === 'misaki') s += ' 「3. データを読み込む」の read_csv() の行を先に実行しましょう。';
+    if (m[1] === 'ln_wage') s += ' 「4.」の ln_wage を作るコード（mutate(ln_wage = log(wage_hourly))）を先に実行しましょう。';
+    if (/^(educ|exper|exper2)$/.test(m[1])) s += ' 「6.」の educ・exper・exper2 を作るコードを先に実行しましょう。';
+    if (/^model_/.test(m[1])) s += ` ${m[1]} を lm() で推定するコードを先に実行しましょう。`;
+    if (m[1] === 'educ_group') s += ' 課題の答えの例の最初の部分（educ_group を作るコード）を先に実行しましょう。';
+    return s;
+  }
+  if (/does not exist in current working directory|cannot open file|No such file/.test(t))
+    return 'ファイルが見つかりません。作業ディレクトリ（Files タブの歯車 → Set As Working Directory）が、misaki_employees.csv を置いたフォルダになっているか確認しましょう。うまくいかなければ、コメントにある Web 上のファイルを読み込む行を使いましょう。';
+  if (/unexpected '>'/.test(t))
+    return 'パイプ |> が使えないのは、Rのバージョンが古い（4.1より前）ためかもしれません。Rを新しくするか、|> を %>% に置き換えて実行しましょう。';
+  if (/font family/.test(t))
+    return '日本語フォントが登録されていません。「3.」の日本語の設定のコードを先に実行しましょう。';
+  if ((m = /there is no package called ['‘]([^'’]+)['’]/.exec(t)))
+    return `パッケージ「${m[1]}」がインストールされていません。先に install.packages("${m[1]}") を実行しましょう。`;
+  if (/unexpected/.test(t))
+    return '書き方の誤りです。括弧「(」「)」の数、引用符「"」の閉じ忘れ、カンマの過不足、全角文字（全角スペースや全角の括弧）が混ざっていないかを確認しましょう。';
+  if (/Unicode|invalid multibyte|\\u3000/.test(t))
+    return '全角文字が混ざっている可能性があります。全角スペースや全角の記号を半角に直しましょう。';
+  return '';
+}
+
+/* ---------- 表示 ---------- */
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function renderView(tsv) {
+  const rows = tsv.split('\n');
+  const [title, n, k] = rows[0].split('\t');
+  const box = el('div', 'viewer');
+  box.append(el('div', 'vt', `View(${title})：${n}行 × ${k}列` + (Number(n) > 1000 ? '（先頭1000行を表示）' : '') + '　※RStudioでは左上に表示されます'));
+  const sc = el('div', 'scroll'); sc.tabIndex = 0;
+  const table = el('table');
+  const thead = el('thead'); const trh = el('tr');
+  rows[1].split('\t').forEach((h) => trh.append(el('th', null, h)));
+  thead.append(trh); table.append(thead);
+  const tb = el('tbody');
+  for (const r of rows.slice(2)) { const tr = el('tr'); r.split('\t').forEach((c) => tr.append(el('td', null, c))); tb.append(tr); }
+  table.append(tb); sc.append(table); box.append(sc);
+  return box;
+}
+
+function renderResult(out, res) {
+  out.replaceChildren();
+  const pre = el('pre');
+  const add = (cls, text) => { pre.append(el('span', cls, text + '\n')); };
+  for (const n of res.notes) add('note-line', n);
+  const hints = new Set();
+  for (const ln of res.lines) {
+    if (ln.type === 'stderr' || ln.type === 'error') { const h = hintFor(ln.text); if (h) hints.add(h); }
+    const parts = ln.text.replace(/\n$/, '').split('\n');
+    parts.forEach((p, j) => {
+      if (p.startsWith('\u0001')) add('echo', p.slice(1));
+      else if (p.startsWith('\u0003')) add('note-line', p.slice(1));
+      else if (ln.type === 'stdout') add('', p);
+      else if (ln.type === 'warning') add('warn', (j === 0 ? 'Warning: ' : '') + p);
+      else if (ln.type === 'message') add('msg', p);
+      else add('err', p);
+    });
+  }
+  out.append(pre);
+  for (const h of hints) out.append(el('div', 'hint', '💡 ' + h));
+  if (res.view) out.append(renderView(res.view));
+  for (const svg of res.svgs || []) {
+    const im = document.createElement('img');
+    im.className = 'plot'; im.alt = 'Rで描いた図';
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    out.append(im);
+  }
+  if (res.fatal) {
+    out.append(el('div', 'hint', location.protocol === 'file:'
+      ? '💡 このページをファイルとして直接開いているため、ブラウザ版Rが動かない可能性があります。授業のWebページ（URL）から開き直してください。それでも動かない場合は、Google Chrome か Microsoft Edge で開いてください。'
+      : '💡 ページを再読み込みしてもう一度試してください。それでも動かない場合は、Google Chrome か Microsoft Edge で開いてください。'));
+  }
+  for (const img of res.images) {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    c.getContext('2d').drawImage(img, 0, 0);
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Rで描いた図');
+    out.append(c);
+  }
+  const tools = el('div', 'out-tools');
+  const clear = el('button', 'btn', '結果を消す'); clear.type = 'button';
+  clear.addEventListener('click', () => { out.hidden = true; out.replaceChildren(); });
+  tools.append(clear); out.append(tools);
+}
+
+/* ---------- コードブロックの組み立て ---------- */
+function autosize(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; }
+
+async function copyText(text, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch (_) {
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch (_) {} t.remove();
+  }
+  const old = btn.textContent; btn.textContent = ok ? 'コピーしました' : 'コピーできませんでした';
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
+
+document.querySelectorAll('.code').forEach((block) => {
+  const ta = block.querySelector('textarea');
+  ta.spellcheck = false; ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off');
+  ta.setAttribute('aria-label', 'Rのコード（編集できます）');
+  const original = ta.value;
+  const bar = el('div', 'code-bar');
+  bar.append(el('span', 'where', block.dataset.where || 'R'));
+  const reset = el('button', 'btn', '元に戻す'); reset.type = 'button'; reset.hidden = true;
+  const copy = el('button', 'btn copy', 'コピー'); copy.type = 'button';
+  const run = el('button', 'btn run', '▶ ブラウザで実行'); run.type = 'button';
+  bar.append(reset, copy, run);
+  if (block.dataset.local) run.hidden = true;   // RStudio でだけ意味のあるコード
+  block.prepend(bar);
+  const out = el('div', 'out'); out.hidden = true; out.setAttribute('aria-live', 'polite');
+  block.append(out);
+  const needs = (block.dataset.needs || '').split(/\s+/).filter(Boolean);
+  const pre = (block.dataset.pre || '').split(/\s+/).filter(Boolean);
+  const plot = (block.dataset.plot || '720x480').split('x').map(Number);
+
+  ta.addEventListener('input', () => { autosize(ta); reset.hidden = ta.value === original; });
+  reset.addEventListener('click', () => { ta.value = original; autosize(ta); reset.hidden = true; });
+  copy.addEventListener('click', () => copyText(ta.value, copy));
+
+  async function doRun() {
+    run.disabled = true;
+    out.hidden = false;
+    out.replaceChildren(el('div', 'running', webR ? '実行中…' : 'ブラウザ版Rを起動しています…（初回は数十秒かかります）'));
+    try {
+      const res = await runCode(ta.value, needs, plot, pre);
+      renderResult(out, res);
+    } catch (e) {
+      out.replaceChildren(el('pre', 'err', 'ブラウザ版Rを起動できませんでした：' + (e?.message ?? e) + '\n通信環境を確認して、ページを再読み込みしてください。'));
+    } finally { run.disabled = false; }
+  }
+  run.addEventListener('click', doRun);
+  ta.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); doRun(); }
+    else if (ev.key === 'Tab' && !ev.shiftKey && !ev.altKey) {
+      ev.preventDefault();
+      const s = ta.selectionStart, e2 = ta.selectionEnd;
+      ta.setRangeText('  ', s, e2, 'end'); ta.dispatchEvent(new Event('input'));
+    }
+  });
+  requestAnimationFrame(() => autosize(ta));
+});
+
+if (location.protocol === 'file:') document.getElementById('filenote').hidden = false;
+
+btnStart.addEventListener('click', () => { startR().catch(() => {}); });
+btnRestart.addEventListener('click', () => {
+  document.querySelectorAll('.out').forEach((o) => { o.hidden = true; o.replaceChildren(); });
+  restartR().catch(() => {});
+});
+
+/* 読み込めなかった画像は案内に差し替える */
+document.querySelectorAll('figure img').forEach((img) => {
+  img.addEventListener('error', () => {
+    const d = el('div', 'img-missing', '（画像を読み込めませんでした：' + (img.alt || '') + '）');
+    img.replaceWith(d);
+  }, { once: true });
+});
+</script>
+</body>
+</html>
